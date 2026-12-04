@@ -14,7 +14,31 @@ kubectl config use-context kind-chaos-lab
 kubectl get nodes
 ```
 
-The nodes will remain NotReady until a network plugin is installed. The configuration disables Kind's default CNI in preparation for installing Cilium in a later step.
+The nodes remain NotReady until Cilium is installed. The configuration disables Kind's default CNI and keeps kube-proxy enabled.
+
+## Cilium and Hubble
+
+Install [Helm](https://helm.sh/docs/intro/install/) and confirm the active context is `kind-chaos-lab` before installing into this dedicated local cluster:
+
+```sh
+kubectl config current-context
+helm repo add cilium https://helm.cilium.io/
+helm repo update
+helm upgrade --install cilium cilium/cilium --version 1.20.5 \
+  --namespace kube-system -f infrastructure/cilium/values.yaml
+kubectl -n kube-system rollout status daemonset/cilium --timeout=300s
+kubectl wait --for=condition=Ready nodes --all --timeout=300s
+kubectl -n kube-system rollout status deployment/hubble-relay --timeout=300s
+kubectl -n kube-system rollout status deployment/hubble-ui --timeout=300s
+```
+
+Open Hubble UI locally:
+
+```sh
+kubectl -n kube-system port-forward svc/hubble-ui 12000:80
+```
+
+Visit <http://localhost:12000>; press Ctrl-C to stop forwarding. There may be little application traffic to see until services are deployed. See the [Cilium Kind guide](https://docs.cilium.io/en/stable/installation/kind/) for compatibility and troubleshooting.
 
 To remove the cluster and its local data:
 
