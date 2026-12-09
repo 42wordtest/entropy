@@ -2,23 +2,46 @@
 
 A Kubernetes experimentation platform for distributed systems, network observability and chaos engineering.
 
-## Local cluster
+Choose a setup, then follow the shared steps. The four Kind nodes run on one machine.
 
-Install [Docker](https://docs.docker.com/get-docker/), [Kind](https://kind.sigs.k8s.io/docs/user/quick-start/#installation) and [kubectl](https://kubernetes.io/docs/tasks/tools/), then start Docker. If available, allocate roughly 6–8 GB of memory and four CPUs to Docker.
-
-Create the cluster and select its context:
+## Local setup (macOS)
 
 ```sh
+brew install --cask docker
+brew install kind kubectl helm gh
+```
+
+Open Docker Desktop and wait for it to start. Allocate 6–8 GB RAM and four CPUs if available. Continue in your Mac's terminal.
+
+## VM setup (Linux)
+
+Start with a dedicated VM with around 4 vCPUs and 8 GB RAM. Connect and check Docker:
+
+```sh
+ssh <username>@<vm-address>
+docker info
+```
+
+If needed, install [Docker](https://docs.docker.com/engine/install/), [Kind](https://kind.sigs.k8s.io/docs/user/quick-start/#installation), [kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/), [Helm](https://helm.sh/docs/intro/install/) and [GitHub CLI](https://cli.github.com/). Continue inside the VM.
+
+## Create the cluster
+
+Run these commands on the machine hosting the cluster. Authenticate with a GitHub account that can access the private repository:
+
+```sh
+gh auth login
+gh repo clone 42wordtest/entropy
+cd entropy
 kind create cluster --name chaos-lab --config kind.yaml
 kubectl config use-context kind-chaos-lab
 kubectl get nodes
 ```
 
-The nodes remain NotReady until Cilium is installed. The configuration disables Kind's default CNI and keeps kube-proxy enabled.
+Nodes stay `NotReady` until Cilium is installed.
 
-## Cilium and Hubble
+## Install Cilium and Hubble
 
-Install [Helm](https://helm.sh/docs/intro/install/) and confirm the active context is `kind-chaos-lab` before installing into this dedicated local cluster:
+Confirm the context is `kind-chaos-lab`, then install:
 
 ```sh
 kubectl config current-context
@@ -32,16 +55,28 @@ kubectl -n kube-system rollout status deployment/hubble-relay --timeout=300s
 kubectl -n kube-system rollout status deployment/hubble-ui --timeout=300s
 ```
 
-Open Hubble UI locally:
+## Open Hubble
+
+On the cluster machine, leave this running:
 
 ```sh
 kubectl -n kube-system port-forward svc/hubble-ui 12000:80
 ```
 
-Visit <http://localhost:12000>; press Ctrl-C to stop forwarding. There may be little application traffic to see until services are deployed. See the [Cilium Kind guide](https://docs.cilium.io/en/stable/installation/kind/) for compatibility and troubleshooting.
+For a VM, also run this in a second terminal on your Mac:
 
-To remove the cluster and its local data:
+```sh
+ssh -L 12000:127.0.0.1:12000 <username>@<vm-address>
+```
+
+Open [localhost:12000](http://localhost:12000). Press Ctrl-C in the forwarding terminals when finished.
+
+## Cleanup
+
+On the cluster machine, delete the cluster and its data:
 
 ```sh
 kind delete cluster --name chaos-lab
 ```
+
+For a VM, stop it separately through your provider to manage charges.
