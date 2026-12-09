@@ -80,3 +80,13 @@ kind delete cluster --name chaos-lab
 ```
 
 For a VM, stop it separately through your provider to manage charges.
+
+## Account service
+
+Requires Go 1.22 or later. Run locally or inside the VM:
+
+```sh
+go run ./services/account-service
+```
+
+In another terminal, try `curl http://localhost:8080/accounts/demo`. Every account receives the same synthetic £1,000 balance; no money or account data is stored. Run tests with `go test ./...`.
