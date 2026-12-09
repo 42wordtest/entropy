@@ -2,76 +2,46 @@
 
 A Kubernetes experimentation platform for distributed systems, network observability and chaos engineering.
 
-Choose one setup below, then follow the shared cluster instructions. Kind runs four Kubernetes nodes as containers on one machine; those nodes share its resources and failure domain.
+Choose a setup, then follow the shared steps. The four Kind nodes run on one machine.
 
-## Option 1: Local setup (macOS)
-
-Install [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/), [Kind](https://kind.sigs.k8s.io/docs/user/quick-start/#installation), [kubectl](https://kubernetes.io/docs/tasks/tools/) and [Helm](https://helm.sh/docs/intro/install/). With Homebrew:
+## Local setup (macOS)
 
 ```sh
 brew install --cask docker
-brew install kind kubectl helm
+brew install kind kubectl helm gh
 ```
 
-Open Docker Desktop and wait for it to start. If available, allocate roughly 6–8 GB of memory and four CPUs to Docker. In a terminal on your Mac, check Docker and clone the repository:
+Open Docker Desktop and wait for it to start. Allocate 6–8 GB RAM and four CPUs if available. Continue in your Mac's terminal.
 
-```sh
-docker info
-gh auth login
-gh repo clone 42wordtest/entropy
-cd entropy
-```
+## VM setup (Linux)
 
-The repository is private, so [GitHub CLI](https://cli.github.com/) must be installed and authenticated with an account that has access. Alternatively, use an authenticated Git setup. Continue to **Create the cluster** on your Mac.
-
-## Option 2: Linux VM
-
-Use a dedicated Linux VM with around 4 vCPUs and 8 GB RAM as a starting point. Kind's nodes share this VM's resources and failure domain. Compatibility depends on the VM's kernel and provider.
-
-Connect from your Mac using your provider's SSH instructions. For example, replace the username and address below with those for your VM:
+Start with a dedicated VM with around 4 vCPUs and 8 GB RAM. Connect and check Docker:
 
 ```sh
 ssh <username>@<vm-address>
-```
-
-The remaining commands in this section and the shared cluster instructions run **inside the VM**. Check whether Docker is installed and running:
-
-```sh
 docker info
 ```
 
-If it is unavailable, follow [Docker's Linux installation instructions](https://docs.docker.com/engine/install/) for your distribution and ensure your user can run Docker commands. Install [Kind for Linux](https://kind.sigs.k8s.io/docs/user/quick-start/#installation), [kubectl for Linux](https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/) and [Helm for Linux](https://helm.sh/docs/intro/install/) in the VM. Then check the tools and clone the private repository:
-
-```sh
-kind version
-kubectl version --client
-helm version
-gh auth login
-gh repo clone 42wordtest/entropy
-cd entropy
-```
-
-Install [GitHub CLI](https://cli.github.com/) if needed and use its interactive login with an account that can access the repository; don't share credentials. Alternatively, use an authenticated Git setup. If the VM already has an authenticated checkout, use that instead. Continue to **Create the cluster** inside the VM.
-
-When finished, type `exit` to leave the VM. Disconnecting SSH does not necessarily stop the VM or its charges; use your provider's instructions to manage its lifecycle and check billing. After restarting a VM, check cluster readiness before continuing.
+If needed, install [Docker](https://docs.docker.com/engine/install/), [Kind](https://kind.sigs.k8s.io/docs/user/quick-start/#installation), [kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/), [Helm](https://helm.sh/docs/intro/install/) and [GitHub CLI](https://cli.github.com/). Continue inside the VM.
 
 ## Create the cluster
 
-Run these commands in the `entropy` directory: on your Mac for the local setup, or inside the VM for the cloud setup.
-
-Create the cluster and select its context:
+Run these commands on the machine hosting the cluster. Authenticate with a GitHub account that can access the private repository:
 
 ```sh
+gh auth login
+gh repo clone 42wordtest/entropy
+cd entropy
 kind create cluster --name chaos-lab --config kind.yaml
 kubectl config use-context kind-chaos-lab
 kubectl get nodes
 ```
 
-The nodes remain NotReady until Cilium is installed. The configuration disables Kind's default CNI and keeps kube-proxy enabled.
+Nodes stay `NotReady` until Cilium is installed.
 
-## Cilium and Hubble
+## Install Cilium and Hubble
 
-Confirm the active context is `kind-chaos-lab` before installing into this dedicated lab cluster:
+Confirm the context is `kind-chaos-lab`, then install:
 
 ```sh
 kubectl config current-context
@@ -85,26 +55,28 @@ kubectl -n kube-system rollout status deployment/hubble-relay --timeout=300s
 kubectl -n kube-system rollout status deployment/hubble-ui --timeout=300s
 ```
 
-Run this on the machine hosting Kind and leave it running:
+## Open Hubble
+
+On the cluster machine, leave this running:
 
 ```sh
 kubectl -n kube-system port-forward svc/hubble-ui 12000:80
 ```
 
-For the local setup, visit <http://localhost:12000> on your Mac. For a VM, open a **second terminal on your Mac** and use SSH to forward the VM's loopback port, replacing the username and address with your VM's details:
+For a VM, also run this in a second terminal on your Mac:
 
 ```sh
 ssh -L 12000:127.0.0.1:12000 <username>@<vm-address>
 ```
 
-Then visit <http://localhost:12000> on your Mac. Leave both forwarding commands running while using Hubble; press Ctrl-C in each terminal to stop them. Avoid exposing the dashboard publicly. There may be little application traffic to see until services are deployed. See the [Cilium Kind guide](https://docs.cilium.io/en/stable/installation/kind/) for compatibility and troubleshooting.
+Open [localhost:12000](http://localhost:12000). Press Ctrl-C in the forwarding terminals when finished.
 
-## Remove the cluster
+## Cleanup
 
-On the machine hosting Kind, remove the cluster and its local data:
+On the cluster machine, delete the cluster and its data:
 
 ```sh
 kind delete cluster --name chaos-lab
 ```
 
-For a VM, deleting the Kind cluster does not stop or delete the VM; manage its lifecycle with your provider.
+For a VM, stop it separately through your provider to manage charges.
