@@ -24,21 +24,25 @@ cd entropy
 
 The repository is private, so [GitHub CLI](https://cli.github.com/) must be installed and authenticated with an account that has access. Alternatively, use an authenticated Git setup. Continue to **Create the cluster** on your Mac.
 
-## Option 2: Cloud VM (Boat example)
+## Option 2: Linux VM
 
-A Linux VM with Docker, around 4 vCPUs and 8 GB RAM is a starting point. Kind's nodes share this one VM. This setup has not yet been validated end-to-end on Boat; provider and kernel compatibility can affect Cilium and network experiments.
+Use a dedicated Linux VM with around 4 vCPUs and 8 GB RAM as a starting point. Kind's nodes share this VM's resources and failure domain. Compatibility depends on the VM's kernel and provider.
 
-On your Mac, install and sign in to the [Boat CLI](https://docs.boat.dev/quickstart), open a new terminal, and start a sandbox:
+Connect from your Mac using your provider's SSH instructions. For example, replace the username and address below with those for your VM:
 
 ```sh
-boat new
-boat ssh <sandbox-id>
+ssh <username>@<vm-address>
 ```
 
-Replace `<sandbox-id>` with the ID printed by `boat new`. The remaining commands in this section and the shared cluster instructions run **inside the VM**. Boat provides Docker; verify it with `docker info`. Install [Kind for Linux](https://kind.sigs.k8s.io/docs/user/quick-start/#installation), [kubectl for Linux](https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/) and [Helm for Linux](https://helm.sh/docs/intro/install/) in the VM. Then check the tools and clone the private repository:
+The remaining commands in this section and the shared cluster instructions run **inside the VM**. Check whether Docker is installed and running:
 
 ```sh
 docker info
+```
+
+If it is unavailable, follow [Docker's Linux installation instructions](https://docs.docker.com/engine/install/) for your distribution and ensure your user can run Docker commands. Install [Kind for Linux](https://kind.sigs.k8s.io/docs/user/quick-start/#installation), [kubectl for Linux](https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/) and [Helm for Linux](https://helm.sh/docs/intro/install/) in the VM. Then check the tools and clone the private repository:
+
+```sh
 kind version
 kubectl version --client
 helm version
@@ -47,9 +51,9 @@ gh repo clone 42wordtest/entropy
 cd entropy
 ```
 
-Use GitHub CLI's interactive login with an account that can access the repository; don't share credentials. If the sandbox already has an authenticated checkout, use that instead. Continue to **Create the cluster** inside the VM.
+Install [GitHub CLI](https://cli.github.com/) if needed and use its interactive login with an account that can access the repository; don't share credentials. Alternatively, use an authenticated Git setup. If the VM already has an authenticated checkout, use that instead. Continue to **Create the cluster** inside the VM.
 
-When finished, type `exit` to leave the VM, then run `boat stop <sandbox-id>` **on your Mac**. To return later, use `boat resume <sandbox-id>` and `boat ssh <sandbox-id>`. Boat may auto-stop a sandbox; its disk is retained temporarily, but running processes do not survive a stop. Check cluster readiness after resuming and see [Boat's documentation](https://docs.boat.dev/quickstart) for current retention and billing details.
+When finished, type `exit` to leave the VM. Disconnecting SSH does not necessarily stop the VM or its charges; use your provider's instructions to manage its lifecycle and check billing. After restarting a VM, check cluster readiness before continuing.
 
 ## Create the cluster
 
@@ -87,13 +91,13 @@ Run this on the machine hosting Kind and leave it running:
 kubectl -n kube-system port-forward svc/hubble-ui 12000:80
 ```
 
-For the local setup, visit <http://localhost:12000> on your Mac. For Boat, open a **second terminal on your Mac** and forward the VM's loopback port, using your sandbox ID:
+For the local setup, visit <http://localhost:12000> on your Mac. For a VM, open a **second terminal on your Mac** and use SSH to forward the VM's loopback port, replacing the username and address with your VM's details:
 
 ```sh
-boat forward <sandbox-id> --remote 12000
+ssh -L 12000:127.0.0.1:12000 <username>@<vm-address>
 ```
 
-Then visit <http://localhost:12000> on your Mac. Leave both forwarding commands running while using Hubble; press Ctrl-C in each terminal to stop them. For other VM providers, use a loopback-bound SSH tunnel. Avoid exposing the dashboard publicly. There may be little application traffic to see until services are deployed. See the [Cilium Kind guide](https://docs.cilium.io/en/stable/installation/kind/) for compatibility and troubleshooting.
+Then visit <http://localhost:12000> on your Mac. Leave both forwarding commands running while using Hubble; press Ctrl-C in each terminal to stop them. Avoid exposing the dashboard publicly. There may be little application traffic to see until services are deployed. See the [Cilium Kind guide](https://docs.cilium.io/en/stable/installation/kind/) for compatibility and troubleshooting.
 
 ## Remove the cluster
 
