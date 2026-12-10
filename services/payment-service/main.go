@@ -1,10 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log"
 	"net/http"
 	"net/url"
@@ -32,11 +32,12 @@ var errInvalidAccount = errors.New("invalid account response")
 
 type paymentHandler struct {
 	accountURL string
+	ledgerURL  string
 	client     *http.Client
 }
 
-func newHandler(accountURL string, client *http.Client) http.Handler {
-	payments := &paymentHandler{accountURL: accountURL, client: client}
+func newHandler(accountURL, ledgerURL string, client *http.Client) http.Handler {
+	payments := &paymentHandler{accountURL: accountURL, ledgerURL: ledgerURL, client: client}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health/live", healthCheck)
 	mux.HandleFunc("GET /health/ready", healthCheck)
@@ -72,9 +73,16 @@ func (h *paymentHandler) handlePayment(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "insufficient funds", http.StatusUnprocessableEntity)
 		return
 	}
+	id, err := h.recordPayment(r.Context(), p)
+	if err != nil {
+		http.Error(w, "ledger service unavailable", http.StatusBadGateway)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	_, _ = fmt.Fprintln(w, `{"status":"accepted"}`)
+	_ = json.NewEncoder(w).Encode(struct {
+		Status  string `json:"status"`
+		EntryID string `json:"entryId"`
+	}{"accepted", id})
 }
 
 func (h *paymentHandler) fetchAccount(ctx context.Context, id string) (account, error) {
@@ -94,12 +102,46 @@ func (h *paymentHandler) fetchAccount(ctx context.Context, id string) (account, 
 	return a, nil
 }
 
+func (h *paymentHandler) recordPayment(ctx context.Context, p payment) (string, error) {
+	body, err := json.Marshal(p)
+	if err != nil {
+		return "", err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, h.ledgerURL+"/entries", bytes.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := h.client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	var result struct {
+		ID string `json:"id"`
+	}
+	if resp.StatusCode != http.StatusCreated {
+		return "", errors.New("ledger rejected entry")
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return "", err
+	}
+	if result.ID == "" {
+		return "", errors.New("ledger response missing id")
+	}
+	return result.ID, nil
+}
+
 func main() {
 	accountURL := os.Getenv("ACCOUNT_SERVICE_URL")
 	if accountURL == "" {
 		accountURL = "http://account-service:8080"
 	}
-	server := &http.Server{Addr: ":8080", Handler: newHandler(accountURL, &http.Client{Timeout: 2 * time.Second}), ReadHeaderTimeout: 5 * time.Second}
+	ledgerURL := os.Getenv("LEDGER_SERVICE_URL")
+	if ledgerURL == "" {
+		ledgerURL = "http://ledger-service:8080"
+	}
+	server := &http.Server{Addr: ":8080", Handler: newHandler(accountURL, ledgerURL, &http.Client{Timeout: 2 * time.Second}), ReadHeaderTimeout: 5 * time.Second}
 	log.Print("payment service listening on :8080")
 	log.Fatal(server.ListenAndServe())
 }

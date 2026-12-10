@@ -21,7 +21,7 @@ spec:
               app: payment-service
       containers:
         - name: payment-service
-          image: payment-service:v1
+          image: payment-service:v2
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
