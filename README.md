@@ -81,59 +81,42 @@ kind delete cluster --name chaos-lab
 
 For a VM, stop it separately through your provider to manage charges.
 
-## Account service
+## Deploy the services
 
-Requires Go 1.22 or later. Run locally or inside the VM:
-
-```sh
-go run ./services/account-service
-```
-
-In another terminal, try `curl http://localhost:8080/accounts/demo`. Every account receives the same synthetic £1,000 balance; no money or account data is stored. Run tests with `go test ./...`.
-
-### Deploy to Kind
-
-With `chaos-lab` running and its nodes ready, build and load the image from the repository root:
+With `chaos-lab` running and all nodes ready, run from the repository root on the cluster machine:
 
 ```sh
 kubectl config current-context # should be kind-chaos-lab
-docker build -f services/account-service/Dockerfile -t account-service:v1 .
-kind load docker-image account-service:v1 --name chaos-lab
-kubectl apply -f k8s/account-service.yaml
-kubectl rollout status deployment/account-service
+for service in account-service ledger-service payment-service; do
+  case "$service" in
+    payment-service) tag=v2 ;;
+    *) tag=v1 ;;
+  esac
+  docker build -f "services/$service/Dockerfile" -t "$service:$tag" . || break
+  kind load docker-image "$service:$tag" --name chaos-lab || break
+  kubectl apply -f "k8s/$service.yaml" || break
+  kubectl rollout status "deployment/$service" || break
+done
 kubectl get pods -o wide
 ```
 
-To test, leave this running in one terminal on the cluster machine:
+The tags must match the images in the manifests. After changing a service, use a new tag in both the build command and its manifest before redeploying; reusing a tag may leave Kubernetes running an older image.
+
+## Test a payment
+
+On the cluster machine, leave this running:
 
 ```sh
-kubectl port-forward service/account-service 8080:8080
-```
-
-From another terminal on the same machine, run `curl http://localhost:8080/accounts/demo`. The deployment prefers to spread its two replicas across nodes. After changing the code, use a new image tag and update the manifest before rebuilding and loading it.
-
-## Payment service
-
-The payment service checks the account service and records an in-memory ledger entry before accepting a synthetic payment. Balances are not deducted. The ledger has one replica and loses its entries on restart; duplicate requests can create duplicate entries, so do not retry writes automatically.
-
-```sh
-docker build -f services/ledger-service/Dockerfile -t ledger-service:v1 .
-kind load docker-image ledger-service:v1 --name chaos-lab
-kubectl apply -f k8s/ledger-service.yaml
-kubectl rollout status deployment/ledger-service
-
-docker build -f services/payment-service/Dockerfile -t payment-service:v2 .
-kind load docker-image payment-service:v2 --name chaos-lab
-kubectl apply -f k8s/payment-service.yaml
-kubectl rollout status deployment/payment-service
 kubectl port-forward service/payment-service 8081:8080
 ```
 
-With the account service deployed and the port-forward running, test from another terminal on the cluster machine:
+In another terminal on that machine:
 
 ```sh
 curl -X POST http://localhost:8081/payments -H 'Content-Type: application/json' \
   -d '{"accountId":"demo","amountCents":100,"currency":"GBP"}'
 ```
 
-The response includes `entryId`. To inspect it, forward the ledger service with `kubectl port-forward service/ledger-service 8082:8080` and request `http://localhost:8082/entries/<entryId>`.
+The response includes `entryId`. To inspect it, run `kubectl port-forward service/ledger-service 8082:8080` in another terminal, then request `http://localhost:8082/entries/<entryId>` from the cluster machine.
+
+Accounts have a fixed synthetic £1,000 balance; payments do not deduct funds. The single-replica ledger loses entries on restart, and duplicate requests can create duplicate entries, so do not retry writes automatically. Run Go tests with `go test ./...`.
