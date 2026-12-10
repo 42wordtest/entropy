@@ -17,7 +17,17 @@ func TestPayment(t *testing.T) {
 		_, _ = w.Write([]byte(`{"accountId":"demo","balanceCents":100000,"currency":"GBP"}`))
 	}))
 	defer accountServer.Close()
-	handler := newHandler(accountServer.URL, accountServer.Client())
+	ledgerCalls := 0
+	ledgerServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ledgerCalls++
+		if r.Method != http.MethodPost || r.URL.Path != "/entries" {
+			t.Errorf("unexpected ledger request: %s %s", r.Method, r.URL.Path)
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"id":"entry-1"}`))
+	}))
+	defer ledgerServer.Close()
+	handler := newHandler(accountServer.URL, ledgerServer.URL, accountServer.Client())
 	for _, tc := range []struct {
 		name, body string
 		status     int
@@ -35,6 +45,9 @@ func TestPayment(t *testing.T) {
 				t.Fatalf("status = %d, want %d; body %s", w.Code, tc.status, w.Body.String())
 			}
 		})
+	}
+	if ledgerCalls != 1 {
+		t.Fatalf("ledger calls = %d, want 1", ledgerCalls)
 	}
 }
 
@@ -54,10 +67,24 @@ func TestAccountFailures(t *testing.T) {
 			defer s.Close()
 			client := &http.Client{Timeout: tc.timeout}
 			w := httptest.NewRecorder()
-			newHandler(s.URL, client).ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/payments", strings.NewReader(`{"accountId":"demo","amountCents":1,"currency":"GBP"}`)))
+			newHandler(s.URL, "http://127.0.0.1:1", client).ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/payments", strings.NewReader(`{"accountId":"demo","amountCents":1,"currency":"GBP"}`)))
 			if w.Code != tc.status {
 				t.Fatalf("status = %d, want %d", w.Code, tc.status)
 			}
 		})
+	}
+}
+
+func TestLedgerFailure(t *testing.T) {
+	accountServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"accountId":"demo","balanceCents":100000,"currency":"GBP"}`))
+	}))
+	defer accountServer.Close()
+	ledgerServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) }))
+	defer ledgerServer.Close()
+	w := httptest.NewRecorder()
+	newHandler(accountServer.URL, ledgerServer.URL, accountServer.Client()).ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/payments", strings.NewReader(`{"accountId":"demo","amountCents":1,"currency":"GBP"}`)))
+	if w.Code != http.StatusBadGateway {
+		t.Fatalf("status = %d, want %d", w.Code, http.StatusBadGateway)
 	}
 }
