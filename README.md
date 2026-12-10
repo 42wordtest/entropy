@@ -90,3 +90,24 @@ go run ./services/account-service
 ```
 
 In another terminal, try `curl http://localhost:8080/accounts/demo`. Every account receives the same synthetic £1,000 balance; no money or account data is stored. Run tests with `go test ./...`.
+
+### Deploy to Kind
+
+With `chaos-lab` running and its nodes ready, build and load the image from the repository root:
+
+```sh
+kubectl config current-context # should be kind-chaos-lab
+docker build -f services/account-service/Dockerfile -t account-service:v1 .
+kind load docker-image account-service:v1 --name chaos-lab
+kubectl apply -f k8s/account-service.yaml
+kubectl rollout status deployment/account-service
+kubectl get pods -o wide
+```
+
+To test, leave this running in one terminal on the cluster machine:
+
+```sh
+kubectl port-forward service/account-service 8080:8080
+```
+
+From another terminal on the same machine, run `curl http://localhost:8080/accounts/demo`. The deployment prefers to spread its two replicas across nodes. After changing the code, use a new image tag and update the manifest before rebuilding and loading it.
