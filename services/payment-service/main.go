@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -25,42 +27,71 @@ type account struct {
 
 var validAccountID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
+var errAccountUnavailable = errors.New("account service unavailable")
+var errInvalidAccount = errors.New("invalid account response")
+
+type paymentHandler struct {
+	accountURL string
+	client     *http.Client
+}
+
 func newHandler(accountURL string, client *http.Client) http.Handler {
+	payments := &paymentHandler{accountURL: accountURL, client: client}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
-	mux.HandleFunc("GET /health/ready", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
-	mux.HandleFunc("POST /payments", func(w http.ResponseWriter, r *http.Request) {
-		var p payment
-		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
-		if err := decoder.Decode(&p); err != nil || !validAccountID.MatchString(p.AccountID) || p.AmountCents <= 0 || p.Currency != "GBP" {
-			http.Error(w, "invalid payment", http.StatusBadRequest)
-			return
-		}
-		req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, accountURL+"/accounts/"+url.PathEscape(p.AccountID), nil)
-		if err != nil {
-			http.Error(w, "account service unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		resp, err := client.Do(req)
-		if err != nil {
-			http.Error(w, "account service unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		defer resp.Body.Close()
-		var a account
-		if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&a) != nil || a.AccountID != p.AccountID || a.Currency != p.Currency || a.BalanceCents < 0 {
-			http.Error(w, "invalid account response", http.StatusBadGateway)
-			return
-		}
-		if p.AmountCents > a.BalanceCents {
-			http.Error(w, "insufficient funds", http.StatusUnprocessableEntity)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		_, _ = fmt.Fprintln(w, `{"status":"accepted"}`)
-	})
+	mux.HandleFunc("GET /health/live", healthCheck)
+	mux.HandleFunc("GET /health/ready", healthCheck)
+	mux.HandleFunc("POST /payments", payments.handlePayment)
 	return mux
+}
+
+func healthCheck(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusOK)
+}
+
+func (h *paymentHandler) handlePayment(w http.ResponseWriter, r *http.Request) {
+	var p payment
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	if err := decoder.Decode(&p); err != nil || !validAccountID.MatchString(p.AccountID) || p.AmountCents <= 0 || p.Currency != "GBP" {
+		http.Error(w, "invalid payment", http.StatusBadRequest)
+		return
+	}
+	a, err := h.fetchAccount(r.Context(), p.AccountID)
+	if err != nil {
+		if errors.Is(err, errAccountUnavailable) {
+			http.Error(w, err.Error(), http.StatusServiceUnavailable)
+		} else {
+			http.Error(w, err.Error(), http.StatusBadGateway)
+		}
+		return
+	}
+	if a.Currency != p.Currency {
+		http.Error(w, errInvalidAccount.Error(), http.StatusBadGateway)
+		return
+	}
+	if p.AmountCents > a.BalanceCents {
+		http.Error(w, "insufficient funds", http.StatusUnprocessableEntity)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = fmt.Fprintln(w, `{"status":"accepted"}`)
+}
+
+func (h *paymentHandler) fetchAccount(ctx context.Context, id string) (account, error) {
+	var a account
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, h.accountURL+"/accounts/"+url.PathEscape(id), nil)
+	if err != nil {
+		return a, errAccountUnavailable
+	}
+	resp, err := h.client.Do(req)
+	if err != nil {
+		return a, errAccountUnavailable
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&a) != nil || a.AccountID != id || a.BalanceCents < 0 {
+		return account{}, errInvalidAccount
+	}
+	return a, nil
 }
 
 func main() {
