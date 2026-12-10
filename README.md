@@ -111,3 +111,22 @@ kubectl port-forward service/account-service 8080:8080
 ```
 
 From another terminal on the same machine, run `curl http://localhost:8080/accounts/demo`. The deployment prefers to spread its two replicas across nodes. After changing the code, use a new image tag and update the manifest before rebuilding and loading it.
+
+## Payment service
+
+The payment service checks the account service before accepting a synthetic payment. It does not deduct funds or record transactions.
+
+```sh
+docker build -f services/payment-service/Dockerfile -t payment-service:v1 .
+kind load docker-image payment-service:v1 --name chaos-lab
+kubectl apply -f k8s/payment-service.yaml
+kubectl rollout status deployment/payment-service
+kubectl port-forward service/payment-service 8081:8080
+```
+
+With the account service deployed and the port-forward running, test from another terminal on the cluster machine:
+
+```sh
+curl -X POST http://localhost:8081/payments -H 'Content-Type: application/json' \
+  -d '{"accountId":"demo","amountCents":100,"currency":"GBP"}'
+```
