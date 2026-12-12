@@ -1,122 +1,66 @@
 # Entropy
 
-A Kubernetes experimentation platform for distributed systems, network observability and chaos engineering.
+A Kubernetes lab for tracing synthetic GBP payments with Cilium and Hubble, then measuring how pod failures affect latency and availability.
 
-Choose a setup, then follow the shared steps. The four Kind nodes run on one machine.
+**Run on a dedicated Linux VM such as Boat** (start with 4 vCPUs and 8 GB RAM). This keeps the cluster and load generator off your workstation and makes the lab easy to discard. Docker Desktop on macOS also works. All four Kind nodes share one host, so the lab simulates worker failures on a single machine.
 
-## Local setup (macOS)
+## Bootstrap
 
-```sh
-brew install --cask docker
-brew install kind kubectl helm gh
-```
-
-Open Docker Desktop and wait for it to start. Allocate 6–8 GB RAM and four CPUs if available. Continue in your Mac's terminal.
-
-## VM setup (Linux)
-
-Start with a dedicated VM with around 4 vCPUs and 8 GB RAM. Connect and check Docker:
+Requires Docker, Kind, kubectl, Helm, Go 1.22+, Make and curl. Run from the repository root on the cluster host. The tested combination uses Kind 0.33, Kubernetes 1.36.4 and Cilium 1.20.5.
 
 ```sh
-ssh <username>@<vm-address>
-docker info
-```
-
-If needed, install [Docker](https://docs.docker.com/engine/install/), [Kind](https://kind.sigs.k8s.io/docs/user/quick-start/#installation), [kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/), [Helm](https://helm.sh/docs/intro/install/) and [GitHub CLI](https://cli.github.com/). Continue inside the VM.
-
-## Create the cluster
-
-Run these commands on the machine hosting the cluster. Authenticate with a GitHub account that can access the private repository:
-
-```sh
-gh auth login
-gh repo clone 42wordtest/entropy
-cd entropy
-kind create cluster --name chaos-lab --config kind.yaml
+kind create cluster --name chaos-lab --config kind.yaml \
+  --image kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
 kubectl config use-context kind-chaos-lab
-kubectl get nodes
-```
 
-Nodes stay `NotReady` until Cilium is installed.
-
-## Install Cilium and Hubble
-
-Confirm the context is `kind-chaos-lab`, then install:
-
-```sh
-kubectl config current-context
 helm repo add cilium https://helm.cilium.io/
-helm repo update
+helm repo update cilium
 helm upgrade --install cilium cilium/cilium --version 1.20.5 \
-  --namespace kube-system -f infrastructure/cilium/values.yaml
+  -n kube-system -f infrastructure/cilium/values.yaml
 kubectl -n kube-system rollout status daemonset/cilium --timeout=300s
 kubectl wait --for=condition=Ready nodes --all --timeout=300s
-kubectl -n kube-system rollout status deployment/hubble-relay --timeout=300s
-kubectl -n kube-system rollout status deployment/hubble-ui --timeout=300s
 ```
 
-## Open Hubble
+## Deploy and test
 
-On the cluster machine, leave this running:
+`make deploy` builds and loads all three images into Kind, applies the manifests and waits for each rollout. Bump the image tag in `k8s/` when changing a service. Run Go tests with `go test ./...`.
+
+```sh
+make deploy
+kubectl -n default get pods -o wide
+kubectl -n default port-forward svc/payment-service 8081:8080
+```
+
+In another shell on the same host, submit a £1 payment.
+
+```sh
+curl -sS http://localhost:8081/payments -H 'Content-Type: application/json' \
+  -d '{"accountId":"demo","amountCents":100,"currency":"GBP"}'
+```
+
+Payment checks the fixed £1,000 account balance, writes a ledger entry and returns `status: accepted` with an `entryId`. Balances never change. To verify the entry, forward `svc/ledger-service` on `8082:8080` and GET `http://localhost:8082/entries/<entryId>`.
+
+Payment retries transient account lookup failures once after 50 ms within a two-second budget. **Never retry writes automatically.** A timed-out request may already have written an entry, so a retry can record the payment twice. The single ledger pod stores entries in memory and loses them on restart.
+
+## Measure and observe
+
+Keep the payment port-forward running. It targets one pod and exits if that pod terminates.
+
+```sh
+make load                                      # 5 payments/s for 30s
+make load ARGS="-port 8081 -rate 10 -duration 2m"
+```
+
+Compare throughput, errors, skipped requests and p50/p95/p99 latency in five-second windows before, during and after a disruption. Latency includes failures and port-forward overhead.
+
+To trace payment traffic to account and ledger, run on the cluster host in a separate shell.
 
 ```sh
 kubectl -n kube-system port-forward svc/hubble-ui 12000:80
 ```
 
-For a VM, also run this in a second terminal on your Mac:
-
-```sh
-ssh -L 12000:127.0.0.1:12000 <username>@<vm-address>
-```
-
-Open [localhost:12000](http://localhost:12000). Press Ctrl-C in the forwarding terminals when finished.
+For a remote VM, tunnel from your workstation with `ssh -N -L 12000:127.0.0.1:12000 user@vm-address`. Open [Hubble](http://localhost:12000), select `default` and run the load again.
 
 ## Cleanup
 
-On the cluster machine, delete the cluster and its data:
-
-```sh
-kind delete cluster --name chaos-lab
-```
-
-For a VM, stop it separately through your provider to manage charges.
-
-## Deploy the services
-
-With `chaos-lab` running and all nodes ready, run from the repository root on the cluster machine:
-
-```sh
-kubectl config current-context # should be kind-chaos-lab
-for service in account-service ledger-service payment-service; do
-  case "$service" in
-    payment-service) tag=v2 ;;
-    *) tag=v1 ;;
-  esac
-  docker build -f "services/$service/Dockerfile" -t "$service:$tag" . || break
-  kind load docker-image "$service:$tag" --name chaos-lab || break
-  kubectl apply -f "k8s/$service.yaml" || break
-  kubectl rollout status "deployment/$service" || break
-done
-kubectl get pods -o wide
-```
-
-The tags must match the images in the manifests. After changing a service, use a new tag in both the build command and its manifest before redeploying; reusing a tag may leave Kubernetes running an older image.
-
-## Test a payment
-
-On the cluster machine, leave this running:
-
-```sh
-kubectl port-forward service/payment-service 8081:8080
-```
-
-In another terminal on that machine:
-
-```sh
-curl -X POST http://localhost:8081/payments -H 'Content-Type: application/json' \
-  -d '{"accountId":"demo","amountCents":100,"currency":"GBP"}'
-```
-
-The response includes `entryId`. To inspect it, run `kubectl port-forward service/ledger-service 8082:8080` in another terminal, then request `http://localhost:8082/entries/<entryId>` from the cluster machine.
-
-Accounts have a fixed synthetic £1,000 balance; payments do not deduct funds. The single-replica ledger loses entries on restart, and duplicate requests can create duplicate entries, so do not retry writes automatically. Run Go tests with `go test ./...`.
+Stop port-forwards with Ctrl-C. Run `kind delete cluster --name chaos-lab` to remove the cluster and its data. Stop the VM separately.
