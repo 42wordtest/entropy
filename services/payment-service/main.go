@@ -5,11 +5,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"regexp"
+	"syscall"
 	"time"
 )
 
@@ -86,20 +89,66 @@ func (h *paymentHandler) handlePayment(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *paymentHandler) fetchAccount(ctx context.Context, id string) (account, error) {
+	// Both attempts and the delay share the original lookup budget.
+	if h.client.Timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, h.client.Timeout)
+		defer cancel()
+	}
+	first, cancel := context.WithTimeout(ctx, time.Second)
+	a, err := h.lookupAccount(first, id)
+	cancel()
+	if !errors.Is(err, errAccountUnavailable) || ctx.Err() != nil {
+		return a, err
+	}
+
+	select {
+	case <-ctx.Done():
+		return account{}, errAccountUnavailable
+	case <-time.After(50 * time.Millisecond):
+		return h.lookupAccount(ctx, id)
+	}
+}
+
+func (h *paymentHandler) lookupAccount(ctx context.Context, id string) (account, error) {
 	var a account
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, h.accountURL+"/accounts/"+url.PathEscape(id), nil)
 	if err != nil {
-		return a, errAccountUnavailable
+		return a, errInvalidAccount
 	}
 	resp, err := h.client.Do(req)
 	if err != nil {
-		return a, errAccountUnavailable
+		if errors.Is(err, io.EOF) {
+			return a, errAccountUnavailable
+		}
+		return a, accountReadError(err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&a) != nil || a.AccountID != id || a.BalanceCents < 0 {
+	switch resp.StatusCode {
+	case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return a, errAccountUnavailable
+	case http.StatusOK:
+		if err := json.NewDecoder(resp.Body).Decode(&a); err != nil {
+			return account{}, accountReadError(err)
+		}
+	default:
+		return a, errInvalidAccount
+	}
+	if a.AccountID != id || a.BalanceCents < 0 {
 		return account{}, errInvalidAccount
 	}
 	return a, nil
+}
+
+func accountReadError(err error) error {
+	var networkErr net.Error
+	if (errors.As(err, &networkErr) && networkErr.Timeout()) ||
+		errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.ECONNRESET) ||
+		errors.Is(err, syscall.EPIPE) ||
+		errors.Is(err, context.Canceled) {
+		return errAccountUnavailable
+	}
+	return errInvalidAccount
 }
 
 func (h *paymentHandler) recordPayment(ctx context.Context, p payment) (string, error) {

@@ -116,14 +116,16 @@ From another terminal on the same machine, run `curl http://localhost:8080/accou
 
 The payment service checks the account service and records an in-memory ledger entry before accepting a synthetic payment. Balances are not deducted. The ledger has one replica and loses its entries on restart; duplicate requests can create duplicate entries, so do not retry writes automatically.
 
+Payment v3 retries the account GET once after 50 ms for timeouts, connection failures or HTTP 502, 503 or 504. The first attempt has one second. Both attempts and the delay share a two-second limit. Invalid account data and failed ledger writes are never retried.
+
 ```sh
 docker build -f services/ledger-service/Dockerfile -t ledger-service:v1 .
 kind load docker-image ledger-service:v1 --name chaos-lab
 kubectl apply -f k8s/ledger-service.yaml
 kubectl rollout status deployment/ledger-service
 
-docker build -f services/payment-service/Dockerfile -t payment-service:v2 .
-kind load docker-image payment-service:v2 --name chaos-lab
+docker build -f services/payment-service/Dockerfile -t payment-service:v3 .
+kind load docker-image payment-service:v3 --name chaos-lab
 kubectl apply -f k8s/payment-service.yaml
 kubectl rollout status deployment/payment-service
 kubectl port-forward service/payment-service 8081:8080

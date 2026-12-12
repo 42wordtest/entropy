@@ -1,9 +1,12 @@
 package main
 
 import (
+	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -86,5 +89,97 @@ func TestLedgerFailure(t *testing.T) {
 	newHandler(accountServer.URL, ledgerServer.URL, accountServer.Client()).ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/payments", strings.NewReader(`{"accountId":"demo","amountCents":1,"currency":"GBP"}`)))
 	if w.Code != http.StatusBadGateway {
 		t.Fatalf("status = %d, want %d", w.Code, http.StatusBadGateway)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
+	return f(r)
+}
+
+func TestAccountRetry(t *testing.T) {
+	const valid = `{"accountId":"demo","balanceCents":100,"currency":"GBP"}`
+	for _, tc := range []struct {
+		name                                string
+		firstError                          error
+		firstStatus                         int
+		firstBody                           string
+		secondStatus                        int
+		ledgerStatus                        int
+		wantStatus, wantLookups, wantWrites int
+	}{
+		{"reset then success", syscall.ECONNRESET, 0, "", 200, 201, 200, 2, 1},
+		{"timeout then success", context.DeadlineExceeded, 0, "", 200, 201, 200, 2, 1},
+		{"unavailable then success", nil, 503, "", 200, 201, 200, 2, 1},
+		{"both unavailable", nil, 502, "", 504, 0, 503, 2, 0},
+		{"invalid data", nil, 200, `{}`, 0, 0, 502, 1, 0},
+		{"truncated JSON", nil, 200, `{`, 0, 0, 502, 1, 0},
+		{"not found", nil, 404, "", 0, 0, 502, 1, 0},
+		{"ledger unavailable after recovery", nil, 504, "", 200, 503, 502, 2, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lookups, writes := 0, 0
+			client := &http.Client{Timeout: 2 * time.Second, Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				var code int
+				var body string
+				switch r.Method + " " + r.URL.Path {
+				case "GET /accounts/demo":
+					lookups++
+					if lookups == 1 {
+						if tc.firstError != nil {
+							return nil, tc.firstError
+						}
+						code, body = tc.firstStatus, tc.firstBody
+					} else {
+						code, body = tc.secondStatus, valid
+					}
+				case "POST /entries":
+					writes++
+					code, body = tc.ledgerStatus, `{"id":"entry-1"}`
+				default:
+					t.Fatalf("unexpected request %s %s", r.Method, r.URL)
+				}
+				return &http.Response{StatusCode: code, Body: io.NopCloser(strings.NewReader(body))}, nil
+			})}
+			w := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPost, "/payments", strings.NewReader(`{"accountId":"demo","amountCents":1,"currency":"GBP"}`))
+			newHandler("http://account", "http://ledger", client).ServeHTTP(w, req)
+			if w.Code != tc.wantStatus || lookups != tc.wantLookups || writes != tc.wantWrites {
+				t.Fatalf("status=%d lookups=%d writes=%d, want %d %d %d", w.Code, lookups, writes, tc.wantStatus, tc.wantLookups, tc.wantWrites)
+			}
+		})
+	}
+}
+
+func TestAccountRetryCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	calls := 0
+	h := paymentHandler{accountURL: "http://account", client: &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		calls++
+		cancel()
+		return nil, syscall.ECONNREFUSED
+	})}}
+	_, err := h.fetchAccount(ctx, "demo")
+	if err != errAccountUnavailable || calls != 1 {
+		t.Fatalf("err=%v calls=%d", err, calls)
+	}
+}
+
+func TestAccountRetrySharesDeadline(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	defer cancel()
+	deadline, _ := ctx.Deadline()
+	var deadlines []time.Time
+	client := &http.Client{Timeout: 2 * time.Second, Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		d, _ := r.Context().Deadline()
+		deadlines = append(deadlines, d)
+		return nil, syscall.ECONNREFUSED
+	})}
+	h := paymentHandler{accountURL: "http://account", client: client}
+	_, err := h.fetchAccount(ctx, "demo")
+	if err != errAccountUnavailable || len(deadlines) != 2 || !deadlines[0].Before(deadline) || !deadlines[1].Equal(deadline) {
+		t.Fatalf("err=%v deadlines=%v, expected first attempt to leave time for retry before %v", err, deadlines, deadline)
 	}
 }
