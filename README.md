@@ -137,3 +137,21 @@ curl -X POST http://localhost:8081/payments -H 'Content-Type: application/json' 
 ```
 
 The response includes `entryId`. To inspect it, forward the ledger service with `kubectl port-forward service/ledger-service 8082:8080` and request `http://localhost:8082/entries/<entryId>`.
+
+## Measure payment traffic
+
+With the payment port-forward running, use another terminal on the same machine.
+`make load` sends five synthetic £1 payments per second for 30 seconds to port 8081.
+Each accepted payment creates a ledger entry. For a different port or workload, run
+
+```sh
+make load ARGS="-port 8083 -rate 10 -duration 1m"
+```
+
+Compare the five-second reports before, during and after a disruption. Each shows
+completed requests, acceptance and error rates, throughput and p50/p95/p99 latency
+including failures and port-forward overhead. A success requires HTTP 200, status
+`accepted` and an entry ID. At 32 outstanding requests the generator skips new
+payments and counts them separately. Ctrl-C stops new payments and waits for
+pending responses (five-second timeout, no retries). A timeout can still leave a
+ledger entry. A port-forward targets one payment pod.
