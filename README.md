@@ -1,6 +1,6 @@
 # Entropy
 
-A Kubernetes lab for tracing synthetic GBP payments with Cilium and Hubble, then measuring how pod failures affect latency and availability.
+A chaos engineering lab for Kubernetes. Trace synthetic GBP payments with Cilium and Hubble, inject a controlled failure and measure how quickly the system recovers.
 
 **Run on a dedicated Linux VM such as Boat** (start with 4 vCPUs and 8 GB RAM). This keeps the cluster and load generator off your workstation and makes the lab easy to discard. Docker Desktop on macOS also works. All four Kind nodes share one host, so the lab simulates worker failures on a single machine.
 
@@ -42,16 +42,26 @@ Payment checks the fixed £1,000 account balance, writes a ledger entry and retu
 
 Payment retries transient account lookup failures once after 50 ms within a two-second budget. **Never retry writes automatically.** A timed-out request may already have written an entry, so a retry can record the payment twice. The single ledger pod stores entries in memory and loses them on restart.
 
-## Measure and observe
+## Chaos experiment — terminate one account replica
 
-Keep the payment port-forward running. It targets one pod and exits if that pod terminates.
+**Hypothesis.** With two healthy account replicas, payments should continue while Kubernetes replaces one terminated replica.
+
+Keep the payment port-forward running. Run a baseline, then repeat at the same rate and duration.
 
 ```sh
-make load                                      # 5 payments/s for 30s
 make load ARGS="-port 8081 -rate 10 -duration 2m"
 ```
 
-Compare throughput, errors, skipped requests and p50/p95/p99 latency in five-second windows before, during and after a disruption. Latency includes failures and port-forward overhead.
+In another shell, watch `kubectl --context kind-chaos-lab -n default get pods -l app=account-service -o wide -w`. With both replicas Ready, run this in a separate shell 30 seconds into the second run.
+
+```sh
+read -r -p "Account pod name: " ACCOUNT_POD
+kubectl --context kind-chaos-lab -n default delete pod "$ACCOUNT_POD"
+```
+
+Record when both replicas are Ready again. Compare errors, throughput and p95/p99 latency across five-second windows before, during and after termination. Payment traffic may recover before the replacement is Ready. The port-forward targets one payment pod and adds latency.
+
+## Observe network flows
 
 To trace payment traffic to account and ledger, run on the cluster host in a separate shell.
 
