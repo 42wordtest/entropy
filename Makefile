@@ -14,3 +14,7 @@ deploy:
 		$(KUBECTL) apply -f "$$manifest"; \
 		$(KUBECTL) rollout status "deployment/$$svc" --timeout=300s; \
 	done
+
+.PHONY: load
+load:
+	go run ./cmd/loadgen $(ARGS)
