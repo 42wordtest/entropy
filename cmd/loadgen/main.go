@@ -18,7 +18,7 @@ import (
 const payment = `{"accountId":"demo","amountCents":100,"currency":"GBP"}`
 
 func main() {
-	port := flag.Int("port", 8081, "local payment port-forward")
+	port := flag.Int("port", 8081, "local gateway port-forward")
 	rate := flag.Int("rate", 5, "payments per second (1-100)")
 	duration := flag.Duration("duration", 30*time.Second, "time to send payments (up to 1h)")
 	flag.Parse()

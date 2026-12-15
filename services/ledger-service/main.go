@@ -4,10 +4,10 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	"log"
 	"net/http"
 	"sync"
-	"time"
+
+	"github.com/42wordtest/entropy/internal/telemetry"
 )
 
 type entry struct {
@@ -24,11 +24,9 @@ type ledger struct {
 func newHandler() http.Handler {
 	l := &ledger{entries: make(map[string]entry)}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
-	mux.HandleFunc("GET /health/ready", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
 	mux.HandleFunc("POST /entries", l.create)
 	mux.HandleFunc("GET /entries/{id}", l.get)
-	return mux
+	return telemetry.Wrap("ledger-service", mux)
 }
 func (l *ledger) create(w http.ResponseWriter, r *http.Request) {
 	var e entry
@@ -61,7 +59,5 @@ func (l *ledger) get(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(e)
 }
 func main() {
-	server := &http.Server{Addr: ":8080", Handler: newHandler(), ReadHeaderTimeout: 5 * time.Second}
-	log.Print("ledger service listening on :8080")
-	log.Fatal(server.ListenAndServe())
+	telemetry.Serve("ledger-service", newHandler())
 }

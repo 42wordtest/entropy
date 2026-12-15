@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -14,6 +13,8 @@ import (
 	"regexp"
 	"syscall"
 	"time"
+
+	"github.com/42wordtest/entropy/internal/telemetry"
 )
 
 type payment struct {
@@ -42,14 +43,8 @@ type paymentHandler struct {
 func newHandler(accountURL, ledgerURL string, client *http.Client) http.Handler {
 	payments := &paymentHandler{accountURL: accountURL, ledgerURL: ledgerURL, client: client}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health/live", healthCheck)
-	mux.HandleFunc("GET /health/ready", healthCheck)
 	mux.HandleFunc("POST /payments", payments.handlePayment)
-	return mux
-}
-
-func healthCheck(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusOK)
+	return telemetry.Wrap("payment-service", mux)
 }
 
 func (h *paymentHandler) handlePayment(w http.ResponseWriter, r *http.Request) {
@@ -116,6 +111,7 @@ func (h *paymentHandler) lookupAccount(ctx context.Context, id string) (account,
 	if err != nil {
 		return a, errInvalidAccount
 	}
+	defer telemetry.StartCall(req, "account-service")()
 	resp, err := h.client.Do(req)
 	if err != nil {
 		if errors.Is(err, io.EOF) {
@@ -161,6 +157,7 @@ func (h *paymentHandler) recordPayment(ctx context.Context, p payment) (string, 
 		return "", err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	defer telemetry.StartCall(req, "ledger-service")()
 	resp, err := h.client.Do(req)
 	if err != nil {
 		return "", err
@@ -190,7 +187,5 @@ func main() {
 	if ledgerURL == "" {
 		ledgerURL = "http://ledger-service:8080"
 	}
-	server := &http.Server{Addr: ":8080", Handler: newHandler(accountURL, ledgerURL, &http.Client{Timeout: 2 * time.Second}), ReadHeaderTimeout: 5 * time.Second}
-	log.Print("payment service listening on :8080")
-	log.Fatal(server.ListenAndServe())
+	telemetry.Serve("payment-service", newHandler(accountURL, ledgerURL, &http.Client{Timeout: 2 * time.Second}))
 }
