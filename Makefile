@@ -1,9 +1,10 @@
-SERVICES := account-service ledger-service payment-service
+SERVICES := account-service ledger-service payment-service gateway
 CLUSTER := chaos-lab
-KUBECTL := kubectl --context kind-$(CLUSTER) --namespace default
+KUBECTL := kubectl --context kind-$(CLUSTER) --namespace lab
 
 .PHONY: deploy
 deploy:
+	$(KUBECTL) apply -f k8s/namespace.yaml
 	@set -eu; \
 	for svc in $(SERVICES); do \
 		manifest="k8s/$$svc.yaml"; \

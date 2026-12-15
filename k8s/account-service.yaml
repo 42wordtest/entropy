@@ -1,6 +1,7 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  namespace: lab
   name: account-service
 spec:
   replicas: 2
@@ -21,7 +22,7 @@ spec:
               app: account-service
       containers:
         - name: account-service
-          image: account-service:v1
+          image: account-service:v4
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -45,7 +46,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
+  namespace: lab
   name: account-service
+  labels:
+    app: account-service
 spec:
   selector:
     app: account-service

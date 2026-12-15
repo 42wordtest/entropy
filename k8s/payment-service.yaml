@@ -1,6 +1,7 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  namespace: lab
   name: payment-service
 spec:
   replicas: 2
@@ -21,7 +22,7 @@ spec:
               app: payment-service
       containers:
         - name: payment-service
-          image: payment-service:v3
+          image: payment-service:v4
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -45,7 +46,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
+  namespace: lab
   name: payment-service
+  labels:
+    app: payment-service
 spec:
   selector:
     app: payment-service

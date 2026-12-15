@@ -1,6 +1,7 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  namespace: lab
   name: ledger-service
 spec:
   replicas: 1
@@ -21,7 +22,7 @@ spec:
               app: ledger-service
       containers:
         - name: ledger-service
-          image: ledger-service:v1
+          image: ledger-service:v4
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -45,7 +46,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
+  namespace: lab
   name: ledger-service
+  labels:
+    app: ledger-service
 spec:
   selector:
     app: ledger-service

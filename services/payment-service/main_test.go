@@ -183,3 +183,43 @@ func TestAccountRetrySharesDeadline(t *testing.T) {
 		t.Fatalf("err=%v deadlines=%v, expected first attempt to leave time for retry before %v", err, deadlines, deadline)
 	}
 }
+
+func TestRetryTraceAndMetrics(t *testing.T) {
+	var ids []string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ids = append(ids, r.Header.Get("X-Correlation-ID"))
+		switch len(ids) {
+		case 1:
+			w.WriteHeader(503)
+		case 2:
+			_, _ = w.Write([]byte(`{"accountId":"demo","balanceCents":100,"currency":"GBP"}`))
+		case 3:
+			w.WriteHeader(201)
+			_, _ = w.Write([]byte(`{"id":"test"}`))
+		}
+	}))
+	defer upstream.Close()
+	handler := newHandler(upstream.URL, upstream.URL, upstream.Client())
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, httptest.NewRequest("POST", "/payments", strings.NewReader(`{"accountId":"demo","amountCents":100,"currency":"GBP"}`)))
+	id := w.Header().Get("X-Correlation-ID")
+	if w.Code != 200 || id == "" || len(ids) != 3 || ids[0] != id || ids[1] != id || ids[2] != id {
+		t.Fatalf("status=%d id=%q downstream=%v", w.Code, id, ids)
+	}
+	scrape := httptest.NewRecorder()
+	handler.ServeHTTP(scrape, httptest.NewRequest("GET", "/metrics", nil))
+	metrics := scrape.Body.String()
+	for _, want := range []string{
+		`lab_downstream_duration_seconds_count{service="payment-service",target="account-service"} 2`,
+		`lab_downstream_duration_seconds_count{service="payment-service",target="ledger-service"} 1`,
+		`lab_http_requests_total{route="POST /payments",service="payment-service",status="200"} 1`,
+		`lab_http_request_duration_seconds_bucket`,
+	} {
+		if !strings.Contains(metrics, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+	if strings.Contains(metrics, id) {
+		t.Error("correlation ID leaked into metrics")
+	}
+}
