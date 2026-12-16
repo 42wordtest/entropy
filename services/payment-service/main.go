@@ -18,6 +18,7 @@ import (
 )
 
 type payment struct {
+	Key         string `json:"idempotencyKey,omitempty"`
 	AccountID   string `json:"accountId"`
 	AmountCents int64  `json:"amountCents"`
 	Currency    string `json:"currency"`
@@ -34,14 +35,17 @@ var validAccountID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 var errAccountUnavailable = errors.New("account service unavailable")
 var errInvalidAccount = errors.New("invalid account response")
 
+var errConflict = errors.New("idempotency key reused for another payment")
+
 type paymentHandler struct {
+	guard      accountGuard
 	accountURL string
 	ledgerURL  string
 	client     *http.Client
 }
 
 func newHandler(accountURL, ledgerURL string, client *http.Client) http.Handler {
-	payments := &paymentHandler{accountURL: accountURL, ledgerURL: ledgerURL, client: client}
+	payments := &paymentHandler{guard: accountGuard{slots: make(chan struct{}, 16)}, accountURL: accountURL, ledgerURL: ledgerURL, client: client}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /payments", payments.handlePayment)
 	return telemetry.Wrap("payment-service", mux)
@@ -50,11 +54,11 @@ func newHandler(accountURL, ledgerURL string, client *http.Client) http.Handler 
 func (h *paymentHandler) handlePayment(w http.ResponseWriter, r *http.Request) {
 	var p payment
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
-	if err := decoder.Decode(&p); err != nil || !validAccountID.MatchString(p.AccountID) || p.AmountCents <= 0 || p.Currency != "GBP" {
+	if err := decoder.Decode(&p); err != nil || len(p.Key) > 128 || !validAccountID.MatchString(p.AccountID) || p.AmountCents <= 0 || p.Currency != "GBP" {
 		http.Error(w, "invalid payment", http.StatusBadRequest)
 		return
 	}
-	a, err := h.fetchAccount(r.Context(), p.AccountID)
+	a, err := h.guardedLookup(r.Context(), p.AccountID)
 	if err != nil {
 		if errors.Is(err, errAccountUnavailable) {
 			http.Error(w, err.Error(), http.StatusServiceUnavailable)
@@ -72,6 +76,10 @@ func (h *paymentHandler) handlePayment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, err := h.recordPayment(r.Context(), p)
+	if errors.Is(err, errConflict) {
+		http.Error(w, err.Error(), http.StatusConflict)
+		return
+	}
 	if err != nil {
 		http.Error(w, "ledger service unavailable", http.StatusBadGateway)
 		return
@@ -165,6 +173,9 @@ func (h *paymentHandler) recordPayment(ctx context.Context, p payment) (string, 
 	defer resp.Body.Close()
 	var result struct {
 		ID string `json:"id"`
+	}
+	if resp.StatusCode == http.StatusConflict {
+		return "", errConflict
 	}
 	if resp.StatusCode != http.StatusCreated {
 		return "", errors.New("ledger rejected entry")

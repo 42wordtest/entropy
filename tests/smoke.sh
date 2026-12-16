@@ -64,3 +64,11 @@ for service in gateway payment-service account-service ledger-service; do
   fi
   echo "PASS $service logs and metrics"
 done
+
+# Repeat a keyed payment through the gateway and reject a changed payload.
+keyed=$(jq -nc --arg key "$trace" '{accountId:"demo",amountCents:100,currency:"GBP",idempotencyKey:$key}')
+payment 200 "$keyed"
+first=$(jq -er .entryId "$tmp/body")
+payment 200 "$keyed"
+jq -e --arg id "$first" '.entryId==$id' "$tmp/body"
+payment 409 "$(jq -c '.amountCents=101' <<<"$keyed")"

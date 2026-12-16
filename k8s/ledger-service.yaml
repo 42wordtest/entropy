@@ -22,7 +22,7 @@ spec:
               app: ledger-service
       containers:
         - name: ledger-service
-          image: ledger-service:v4
+          image: ledger-service:v5
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

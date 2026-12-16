@@ -46,3 +46,7 @@ monitoring hubble-metrics chaos:
 .PHONY: k6
 k6:
 	bash tests/k6.sh kind-$(CLUSTER)
+
+.PHONY: postgres
+postgres:
+	bash scripts/postgres.sh
