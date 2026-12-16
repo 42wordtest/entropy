@@ -1,0 +1,15 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: deny-payment-to-account
+  namespace: lab
+spec:
+  endpointSelector:
+    matchLabels:
+      app: account-service
+  ingress:
+    - fromEntities: [all]
+  ingressDeny:
+    - fromEndpoints:
+        - matchLabels:
+            app: payment-service

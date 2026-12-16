@@ -106,3 +106,41 @@ Every pull request and push to main runs three checks on GitHub-hosted runners.
 - A disposable single-node Kind cluster uses default networking for quick application checks. CI validates the manifests against the API, builds and loads all four images, deploys seven replicas, runs diagnostics and smoke tests, and uploads pod status, events and logs. The Kind action removes the cluster when the job ends. The separate four-node lab exercises Cilium and Hubble.
 
 On the cluster host, run `make doctor` for read-only checks of the Kind nodes and API, including missing kubelet configuration and control-plane manifests. Run `make smoke` after deployment with Bash, jq, curl and free local ports 18081 and 18082. This submits one accepted synthetic payment plus invalid requests and checks ledger readback, logs and Prometheus metrics. Use `CLUSTER=name` to target another Kind lab.
+
+## Monitoring and resilience exercises
+
+These targets are opt-in. The installers and fault script target only `kind-chaos-lab`. Start with ready nodes and deployed services. Allow extra CPU and memory for the monitoring stack.
+
+### Metrics and dashboards
+
+1. Run `make monitoring` to install kube-prometheus-stack and provision the **Entropy · Payment resilience** dashboard. Run `make hubble-metrics` after the operator is ready. This upgrades the installed Cilium release in place using its current chart version and existing values. A rollout may interrupt traffic.
+2. Forward Grafana and Prometheus in separate shells.
+   ```sh
+   kubectl --context kind-chaos-lab -n monitoring port-forward svc/monitoring-grafana 3000:80
+   kubectl --context kind-chaos-lab -n monitoring port-forward svc/monitoring-kube-prometheus-prometheus 9090:9090
+   ```
+3. Open http://localhost:9090/targets and verify the lab endpoints and Hubble agents are up. Get the local Grafana admin password with `kubectl --context kind-chaos-lab -n monitoring get secret monitoring-grafana -o jsonpath='{.data.admin-password}' | base64 -d`. Open http://localhost:3000 and search for Entropy. On a remote VM, also tunnel these ports to your workstation.
+4. Send traffic and allow two or more scrapes. The dashboard uses two-minute rates. Hubble drops cover the whole cluster. Use the Hubble UI to identify affected paths. A missing series can mean no traffic or an unavailable scrape target.
+
+### In-cluster baseline
+
+Run `make k6` after deployment. A temporary ConfigMap and Job send ten synthetic GBP payments per second for two minutes through gateway DNS. No local port-forward is required. Set `DURATION=15s` for the short CI run. The same script runs locally with `k6 run tests/payments.js` through port 8081. The thresholds are below 1% failed requests, p95 below 500 ms, above 99% accepted checks and zero dropped iterations. The Job fails when a threshold is missed. Inspect `results/payments-*/` for logs, Job conditions and container exit codes. The script deletes its Job and ConfigMap on exit.
+
+### Optional fault injection
+
+Install privileged Chaos Mesh components only in the dedicated lab with `make chaos`. Run a baseline first. During a separate two-minute k6 run, wait for the Job to start and run one command 30 seconds into traffic, for example `bash scripts/experiment.sh pod-kill`. Keep the shell open for cleanup. The script records pod listings, resource status and events under results. Verify injection in the resource status and dashboard. Compare latency, error rate, throughput, ready replicas, restarts, CPU and recovery time with the baseline. A failed threshold during an intentional outage is useful evidence.
+
+| Argument | Scope |
+|---|---|
+| pod-kill | One account replica |
+| network-delay | Two seconds on outgoing account traffic |
+| packet-loss | 20% outgoing account packet loss |
+| cpu-stress | Two CPU workers on one account replica |
+| memory-pressure | 300 MB on one account replica. Check status and events for OOM evidence |
+| account-deny | Cilium denies payment-to-account ingress. Verify dropped flows and absence of ledger calls for rejected requests |
+
+Run account-deny separately from network faults and other policies. Its broad allow is specific to this isolated exercise. It persists until deletion. If the shell is forcibly stopped, remove the selected resource with `kubectl --context kind-chaos-lab -n lab delete -f experiments/account-deny.yaml --ignore-not-found`, substituting the chosen file. Never apply the entire experiments directory.
+
+### Network isolation exercise
+
+Apply `kubectl --context kind-chaos-lab apply -f policies/zero-trust.yaml` separately. The policies default to denying both directions, then allow DNS to CoreDNS, the k6 payment path and monitoring ingress to application port 8080. Monitoring can access all HTTP routes on that port. Verify `make k6` succeeds and check Hubble for forbidden paths from unrelated pods. Remove the policies with `kubectl --context kind-chaos-lab delete -f policies/zero-trust.yaml` before baseline runs.

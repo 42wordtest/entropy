@@ -1,0 +1,19 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: lab-services
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  namespaceSelector:
+    matchNames: [lab]
+  selector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [gateway, payment-service, account-service, ledger-service]
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s

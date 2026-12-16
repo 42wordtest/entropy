@@ -1,0 +1,17 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: account-network-delay
+  namespace: lab
+spec:
+  action: delay
+  direction: to
+  delay:
+    latency: 2000ms
+  duration: 60s
+  mode: all
+  selector:
+    namespaces:
+    - lab
+    labelSelectors:
+      app: account-service

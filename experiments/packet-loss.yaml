@@ -1,0 +1,17 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: account-packet-loss
+  namespace: lab
+spec:
+  action: loss
+  direction: to
+  loss:
+    loss: '20'
+  duration: 60s
+  mode: all
+  selector:
+    namespaces:
+    - lab
+    labelSelectors:
+      app: account-service
