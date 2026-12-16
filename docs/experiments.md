@@ -1,0 +1,30 @@
+# Measuring resilience
+
+Run from the repository root with Python 3.10+ and the project Go toolchain. Each run writes a fresh directory under `results/`. Keep its three JSON files together. They contain start times in UTC and each request's correlation ID, outcome and relative start and completion times. The Markdown comparison uses nearest-rank p95 for all attempts, including fast failures. Check accepted throughput alongside latency. A low p95 during an outage can mean callers failed quickly.
+
+## Isolated account outage
+
+```sh
+python3 -B -m unittest discover -s tests/experiments
+python3 -B tests/experiments/local.py
+```
+
+This builds and starts the four binaries on temporary loopback ports with an in-memory ledger. It records five seconds of baseline, stops its only account process for seven seconds, restarts it, waits for readiness and measures another ten seconds. It checks every outage request returned HTTP 503 and no outage correlation ID reached the ledger log. It stops the child processes on exit. A skipped request invalidates the run. The two five-second circuit-breaker cooldowns can extend errors into the final window.
+
+## Measuring a Kind fault
+
+Run only on the dedicated lab with the gateway forwarding to port 8081, two healthy account replicas and the relevant controller installed. Start the forward in a separate terminal. Keep other load generators and experiments stopped.
+
+```sh
+kubectl --context kind-chaos-lab -n lab port-forward svc/gateway 8081:8080
+```
+
+When ready to inject a real fault, choose a single manifest name from `experiments/`. For example:
+
+```sh
+bash scripts/experiment.sh network-delay --measure
+```
+
+The optional flag sends 10 requests/second with up to 32 simultaneous requests. It stops before fault creation on an unhealthy 30-second baseline. It measures 55 seconds after resource creation, collects status and events, removes the resource and measures a 30-second recovery window. The status captures the request to inject a fault. Verify effective injection using controller conditions, Hubble and the dashboard. In particular a pod replacement can complete near the start of the middle window. If interrupted, verify removal and manually delete the specific experiment if necessary.
+
+Use the dashboard over the recorded UTC range to compare ready replicas, CPU throttling, restarts and memory. Inspect pod events and termination reasons before reporting OOMs. A Service port-forward uses a single gateway replica. Recovery in the report is measured from the first scheduled request of the final window to the first success of a final uninterrupted streak of at least five successful completions. It excludes time spent cleaning up. It is not a measurement of Kubernetes replacement time.
