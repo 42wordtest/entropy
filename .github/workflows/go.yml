@@ -81,6 +81,8 @@ jobs:
       - run: make CLUSTER=entropy-ci deploy
       - run: make CLUSTER=entropy-ci doctor smoke
       - run: make CLUSTER=entropy-ci DURATION=15s k6
+      - name: Scan secrets and images and generate CycloneDX reports
+        run: bash scripts/scan-images.sh
       - name: Optional isolated replica replacement
         if: github.event_name == 'workflow_dispatch' && inputs.resilience
         run: DURATION=15s CI_POD_KILL=1 bash tests/k6.sh kind-entropy-ci
