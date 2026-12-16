@@ -165,3 +165,10 @@ Run `make smoke` after switching. The keyed replay test exercises the gateway, p
 In GitHub Actions, choose **CI → Run workflow**. Normal runs deploy to a new disposable Kind cluster with its own lab namespace. Select **Replace one account pod** to repeat the 15-second k6 workload and delete one account pod after the runner starts. The diagnostics artifact includes timestamped pod state, gateway metrics, k6 logs and exit status. The workflow never connects to the home cluster.
 
 To publish from main, explicitly select **Publish tested Linux amd64 images**. After all checks pass, a separate job pushes the four tested images to `ghcr.io/<owner>/entropy/<service>:sha-<full commit>` and records digests in the run summary. Publishing is off by default. Local `make deploy` continues to build native images. For local rollback, check out a known good commit and deploy its versioned images. Replacing the default ledger discards its in-memory data.
+
+## Verification and delivery guides
+
+- [Verify monitoring and Chaos Mesh](docs/monitoring.md) with `make verify-charts` offline using cached charts or `make verify-monitoring` on a running lab.
+- [Compare baseline, disruption and recovery](docs/experiments.md) with fixed-rate traffic and per-request evidence.
+- [Validate database recovery](docs/database.md) with `make database-recovery` on an isolated PostgreSQL container. CI also runs this exercise.
+- [Enable GitOps](docs/gitops.md) with `make gitops` after the GitOps configuration is on main. This opts the lab into automatic application sync from Git.
