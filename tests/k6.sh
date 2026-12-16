@@ -24,6 +24,15 @@ cleanup() {
 trap cleanup EXIT
 sed -e "s/RUN_NAME/$name/g" -e "s/RUN_DURATION/$duration/g" tests/k6-job.yaml | "${k[@]}" create -f -
 deadline=$((SECONDS + 260))
+if [[ ${CI_POD_KILL:-0} == 1 ]]; then
+  [[ $context == kind-entropy-ci ]]
+  # Wait for the Job controller to create the pod before using kubectl wait.
+  for _ in {1..30}; do
+    if [[ -n $("${k[@]}" get pods -l "job-name=$name" -o name) ]]; then break; fi
+    sleep 1
+  done
+  bash tests/replace-account.sh "$out" "$name"
+fi
 while (( SECONDS < deadline )); do
   status=$("${k[@]}" get job "$name" -o jsonpath='{.status.conditions[?(@.status=="True")].type}')
   case "$status" in

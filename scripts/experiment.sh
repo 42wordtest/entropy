@@ -2,7 +2,7 @@
 # Run only one named fault, on the dedicated home cluster.
 set -euo pipefail
 case ${1:-} in
-  pod-kill|network-delay|packet-loss|cpu-stress|memory-pressure|account-deny) ;;
+  pod-kill|dns|partition|network-delay|packet-loss|cpu-stress|memory-pressure|account-deny) ;;
   *) echo "Choose one experiment from experiments/" >&2; exit 2 ;;
 esac
 kind get clusters | grep -Fxq chaos-lab

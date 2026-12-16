@@ -50,3 +50,10 @@ k6:
 .PHONY: postgres
 postgres:
 	bash scripts/postgres.sh
+
+.PHONY: cluster-up autoscaling
+cluster-up:
+	bash scripts/cluster-up.sh
+
+autoscaling:
+	bash scripts/install.sh autoscaling

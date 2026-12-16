@@ -35,7 +35,9 @@ forward ledger-service 18082
 trace="smoke-$(date +%s)-$$"
 payment() {
   local status
-  status=$(curl -sS --max-time 8 -D "$tmp/headers" -o "$tmp/body" -w '%{http_code}'     -H "X-Correlation-ID: $trace-$1" -H 'Content-Type: application/json'     -d "$2" http://127.0.0.1:18081/payments)
+  status=$(curl -sS --max-time 8 -D "$tmp/headers" -o "$tmp/body" -w '%{http_code}' \
+    -H "X-Correlation-ID: $trace-$1" -H 'Content-Type: application/json' \
+    -d "$2" http://127.0.0.1:18081/payments)
   echo "Expected $1, received $status"
   [[ $status == "$1" ]] || { cat "$tmp/body"; exit 1; }
   grep -iq "^X-Correlation-Id: $trace-$1" "$tmp/headers"
