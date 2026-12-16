@@ -57,3 +57,7 @@ cluster-up:
 
 autoscaling:
 	bash scripts/install.sh autoscaling
+
+.PHONY: gitops
+gitops:
+	bash scripts/gitops.sh

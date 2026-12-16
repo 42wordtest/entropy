@@ -78,6 +78,8 @@ jobs:
           kubectl --context kind-entropy-ci apply -f k8s/namespace.yaml
           kubectl --context kind-entropy-ci apply --dry-run=server --validate=strict -f k8s/
           kubectl --context kind-entropy-ci apply --dry-run=server --validate=strict -f policies/ -f infrastructure/postgres/ -f infrastructure/account-hpa.yaml
+          bash tests/gitops.sh
+          kubectl --context kind-entropy-ci apply --dry-run=server --validate=strict -k gitops/lab
       - run: make CLUSTER=entropy-ci deploy
       - run: make CLUSTER=entropy-ci doctor smoke
       - run: make CLUSTER=entropy-ci DURATION=15s k6
@@ -162,5 +164,12 @@ jobs:
             target="ghcr.io/${GITHUB_REPOSITORY,,}/$service:sha-$GITHUB_SHA"
             docker tag "$service:sha-$GITHUB_SHA" "$target"
             docker push "$target"
-            docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$target" >> "$GITHUB_STEP_SUMMARY"
+            repo=${target%:*}
+            docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$target" |
+              grep -F "$repo@sha256:" | tee -a digests.txt >> "$GITHUB_STEP_SUMMARY"
           done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-digests
+          path: digests.txt
+          if-no-files-found: error
