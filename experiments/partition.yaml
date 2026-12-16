@@ -1,0 +1,20 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: payment-account-partition
+  namespace: lab
+spec:
+  action: partition
+  mode: all
+  selector:
+    namespaces: [lab]
+    labelSelectors:
+      app: payment-service
+  direction: both
+  target:
+    mode: all
+    selector:
+      namespaces: [lab]
+      labelSelectors:
+        app: account-service
+  duration: 60s

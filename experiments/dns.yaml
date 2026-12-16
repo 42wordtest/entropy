@@ -1,0 +1,15 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: DNSChaos
+metadata:
+  name: payment-dns
+  namespace: lab
+spec:
+  action: error
+  mode: all
+  selector:
+    namespaces: [lab]
+    labelSelectors:
+      app: payment-service
+  patterns:
+    - account-service.lab.svc.cluster.local
+  duration: 60s

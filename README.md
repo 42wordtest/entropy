@@ -99,11 +99,12 @@ Stop port-forwards with Ctrl-C. Run `kind delete cluster --name chaos-lab` to re
 
 ## Continuous integration
 
-Every pull request and push to main runs three checks on GitHub-hosted runners.
+Every pull request and push to main runs four checks on GitHub-hosted runners.
 
 - `make check coverage` verifies formatting and dependencies, builds the binaries, runs the race detector and writes HTML and text coverage reports. CI also checks module tidiness and shell scripts.
 - govulncheck checks for reachable vulnerabilities using the stable Go toolchain.
-- A disposable single-node Kind cluster uses default networking for quick application checks. CI validates the manifests against the API, builds and loads all four images, deploys seven replicas, runs diagnostics and smoke tests, and uploads pod status, events and logs. The Kind action removes the cluster when the job ends. The separate four-node lab exercises Cilium and Hubble.
+- A disposable PostgreSQL service checks concurrent keyed writes and conflicts with the race detector enabled.
+- A disposable single-node Kind cluster uses default networking for quick application checks. CI validates the manifests against the API, builds and loads all four images, deploys seven replicas, runs diagnostics and smoke tests, and uploads pod status, events and logs. Trivy scans for secrets and fixable high or critical image vulnerabilities and records a CycloneDX software bill of materials per image in the diagnostics artifact. The Kind action removes the cluster when the job ends. The separate four-node lab exercises Cilium and Hubble.
 
 On the cluster host, run `make doctor` for read-only checks of the Kind nodes and API, including missing kubelet configuration and control-plane manifests. Run `make smoke` after deployment with Bash, jq, curl and free local ports 18081 and 18082. This submits one accepted synthetic payment plus invalid requests and checks ledger readback, logs and Prometheus metrics. Use `CLUSTER=name` to target another Kind lab.
 
@@ -154,3 +155,13 @@ Add a unique `idempotencyKey` of up to 128 bytes to a payment body when a client
 After deploying the new images, run `make postgres` on the dedicated lab host to create a generated Secret, a 1 GiB volume and a single PostgreSQL StatefulSet. The target switches the ledger through a rolling update. Pause traffic first. **Existing in-memory entries are lost during this switch.** This lab uses an internal unencrypted connection. Keep the Secret and PVC together. Cluster deletion can destroy both.
 
 Run `make smoke` after switching. The keyed replay test exercises the gateway, payment and ledger services. To check persistence, record a new entry ID, run `kubectl --context kind-chaos-lab -n lab rollout restart deployment/ledger-service`, wait for the rollout, reconnect the ledger port-forward and retrieve the original ID. To return to an empty in-memory process, run `kubectl --context kind-chaos-lab -n lab set env deployment/ledger-service DATABASE_URL-`. This preserves the database volume.
+
+## Setup, scaling and delivery
+
+- `make cluster-up` creates the four-node lab when absent, checks API health and installs Cilium if missing. It never deletes a cluster. Use `make doctor` if a VM restore left partial state, then `make deploy` and `make smoke` after recovery.
+- `make autoscaling` installs Metrics Server and a CPU HPA on account-service (2–6 pods at 70% of requested CPU). It skips kubelet certificate verification for this isolated Kind lab. Watch `kubectl --context kind-chaos-lab -n lab get hpa -w`. Remove the HPA with `kubectl --context kind-chaos-lab delete -f infrastructure/account-hpa.yaml` and restore two replicas before using the fixed-replica smoke checks.
+- Two additional isolated Chaos Mesh exercises are `dns` (account DNS errors from payment pods) and `partition` (bidirectional payment/account partition). Existing pooled connections may bypass DNS faults. Confirm the effect with logs and Hubble.
+
+In GitHub Actions, choose **CI → Run workflow**. Normal runs deploy to a new disposable Kind cluster with its own lab namespace. Select **Replace one account pod** to repeat the 15-second k6 workload and delete one account pod after the runner starts. The diagnostics artifact includes timestamped pod state, gateway metrics, k6 logs and exit status. The workflow never connects to the home cluster.
+
+To publish from main, explicitly select **Publish tested Linux amd64 images**. After all checks pass, a separate job pushes the four tested images to `ghcr.io/<owner>/entropy/<service>:sha-<full commit>` and records digests in the run summary. Publishing is off by default. Local `make deploy` continues to build native images. For local rollback, check out a known good commit and deploy its versioned images. Replacing the default ledger discards its in-memory data.
