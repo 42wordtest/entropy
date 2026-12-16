@@ -6,7 +6,7 @@ A chaos engineering lab for Kubernetes. Trace synthetic GBP payments with Cilium
 
 ## Bootstrap
 
-Requires Docker, Kind, kubectl, Helm, Go 1.22+, Make and curl. Run from the repository root on the cluster host. The tested combination uses Kind 0.33, Kubernetes 1.36.4 and Cilium 1.20.5.
+Requires Docker, Kind, kubectl, Helm, Go 1.25+, Make and curl. Run from the repository root on the cluster host. The tested combination uses Kind 0.33, Kubernetes 1.36.4 and Cilium 1.20.5.
 
 ```sh
 kind create cluster --name chaos-lab --config kind.yaml \

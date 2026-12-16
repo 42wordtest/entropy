@@ -62,7 +62,7 @@ jobs:
         with:
           cluster_name: entropy-ci
           wait: 180s
-          node_image: kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
+          node_image: mirror.gcr.io/kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
       - name: Validate resources against the Kubernetes API
         run: |
           kubectl --context kind-entropy-ci apply -f k8s/namespace.yaml
