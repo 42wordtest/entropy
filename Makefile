@@ -57,3 +57,17 @@ cluster-up:
 
 autoscaling:
 	bash scripts/install.sh autoscaling
+
+.PHONY: gitops
+gitops:
+	bash scripts/gitops.sh
+
+.PHONY: verify-monitoring verify-charts database-recovery
+verify-monitoring:
+	bash scripts/verify-monitoring.sh live
+
+verify-charts:
+	bash scripts/verify-monitoring.sh static
+
+database-recovery:
+	python3 tests/database/outage.py
