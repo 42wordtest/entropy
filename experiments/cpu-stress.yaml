@@ -1,0 +1,17 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: StressChaos
+metadata:
+  name: account-cpu-stress
+  namespace: lab
+spec:
+  stressors:
+    cpu:
+      workers: 2
+      load: 100
+  duration: 60s
+  mode: one
+  selector:
+    namespaces:
+    - lab
+    labelSelectors:
+      app: account-service

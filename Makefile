@@ -38,3 +38,11 @@ smoke:
 
 doctor:
 	bash scripts/doctor.sh $(CLUSTER)
+
+.PHONY: monitoring hubble-metrics chaos
+monitoring hubble-metrics chaos:
+	bash scripts/install.sh $@
+
+.PHONY: k6
+k6:
+	bash tests/k6.sh kind-$(CLUSTER)

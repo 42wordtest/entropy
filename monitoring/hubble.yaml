@@ -1,0 +1,7 @@
+hubble:
+  metrics:
+    enabled: [dns, drop, tcp, flow]
+    serviceMonitor:
+      enabled: true
+      labels:
+        release: monitoring

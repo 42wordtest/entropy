@@ -69,6 +69,7 @@ jobs:
           kubectl --context kind-entropy-ci apply --dry-run=server --validate=strict -f k8s/
       - run: make CLUSTER=entropy-ci deploy
       - run: make CLUSTER=entropy-ci doctor smoke
+      - run: make CLUSTER=entropy-ci DURATION=15s k6
       - name: Collect diagnostics
         if: always()
         run: |

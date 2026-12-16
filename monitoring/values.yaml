@@ -1,0 +1,10 @@
+grafana:
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+prometheus:
+  prometheusSpec:
+    retention: 6h
+    scrapeInterval: 15s

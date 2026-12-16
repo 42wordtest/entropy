@@ -1,0 +1,13 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: account-pod-kill
+  namespace: lab
+spec:
+  action: pod-kill
+  mode: one
+  selector:
+    namespaces:
+    - lab
+    labelSelectors:
+      app: account-service
