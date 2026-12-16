@@ -40,7 +40,7 @@ curl -sS http://localhost:8081/payments -H 'Content-Type: application/json' \
 
 The gateway forwards each POST once to payment-service with a five-second timeout. Payment checks the fixed £1,000 account balance, writes a ledger entry and returns `status: accepted` with an `entryId`. Balances never change. To verify the entry, forward `svc/ledger-service` on `8082:8080` and GET `http://localhost:8082/entries/<entryId>`.
 
-Payment retries transient account lookup failures once after 50 ms within a two-second budget. **Never retry writes automatically.** A timed-out request may already have written an entry, so a retry can record the payment twice. The single ledger pod stores entries in memory and loses them on restart.
+Payment retries transient account lookup failures once after 50 ms within a two-second budget. **Never retry writes automatically.** An unkeyed request may have committed before a timeout, so replaying it can record the payment twice. The default ledger pod stores entries in memory and loses them on restart.
 
 Existing deployments in `default` remain separate. The new lab starts with an empty ledger.
 
@@ -144,3 +144,13 @@ Run account-deny separately from network faults and other policies. Its broad al
 ### Network isolation exercise
 
 Apply `kubectl --context kind-chaos-lab apply -f policies/zero-trust.yaml` separately. The policies default to denying both directions, then allow DNS to CoreDNS, the k6 payment path and monitoring ingress to application port 8080. Monitoring can access all HTTP routes on that port. Verify `make k6` succeeds and check Hubble for forbidden paths from unrelated pods. Remove the policies with `kubectl --context kind-chaos-lab delete -f policies/zero-trust.yaml` before baseline runs.
+
+## Resilience and optional persistence
+
+Each payment replica admits up to 16 concurrent account lookups including their retries. Five consecutive failed lookups open its circuit for five seconds. The next caller probes the account service while others receive HTTP 503. A successful probe closes the circuit. The ledger write is never automatically retried.
+
+Add a unique `idempotencyKey` of up to 128 bytes to a payment body when a client may replay a request. Identical accepted requests with the same key return the original entry ID. Reusing the key with a different valid amount or account returns HTTP 409. Unkeyed payments are independent. Keys are global to this synthetic ledger. In memory they last only until that ledger process exits.
+
+After deploying the new images, run `make postgres` on the dedicated lab host to create a generated Secret, a 1 GiB volume and a single PostgreSQL StatefulSet. The target switches the ledger through a rolling update. Pause traffic first. **Existing in-memory entries are lost during this switch.** This lab uses an internal unencrypted connection. Keep the Secret and PVC together. Cluster deletion can destroy both.
+
+Run `make smoke` after switching. The keyed replay test exercises the gateway, payment and ledger services. To check persistence, record a new entry ID, run `kubectl --context kind-chaos-lab -n lab rollout restart deployment/ledger-service`, wait for the rollout, reconnect the ledger port-forward and retrieve the original ID. To return to an empty in-memory process, run `kubectl --context kind-chaos-lab -n lab set env deployment/ledger-service DATABASE_URL-`. This preserves the database volume.

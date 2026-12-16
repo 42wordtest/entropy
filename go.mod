@@ -2,7 +2,10 @@ module github.com/42wordtest/entropy
 
 go 1.25
 
-require github.com/prometheus/client_golang v1.20.5
+require (
+	github.com/lib/pq v1.12.3
+	github.com/prometheus/client_golang v1.20.5
+)
 
 require (
 	github.com/beorn7/perks v1.0.1 // indirect
