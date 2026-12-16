@@ -6,7 +6,7 @@ A chaos engineering lab for Kubernetes. Trace synthetic GBP payments with Cilium
 
 ## Bootstrap
 
-Requires Docker, Kind, kubectl, Helm, Go 1.22+, Make and curl. Run from the repository root on the cluster host. The tested combination uses Kind 0.33, Kubernetes 1.36.4 and Cilium 1.20.5.
+Requires Docker, Kind, kubectl, Helm, Go 1.25+, Make and curl. Run from the repository root on the cluster host. The tested combination uses Kind 0.33, Kubernetes 1.36.4 and Cilium 1.20.5.
 
 ```sh
 kind create cluster --name chaos-lab --config kind.yaml \
@@ -96,3 +96,13 @@ For a remote VM, tunnel from your workstation with `ssh -N -L 12000:127.0.0.1:12
 ## Cleanup
 
 Stop port-forwards with Ctrl-C. Run `kind delete cluster --name chaos-lab` to remove the cluster and its data. Stop the VM separately.
+
+## Continuous integration
+
+Every pull request and push to main runs three checks on GitHub-hosted runners.
+
+- `make check coverage` verifies formatting and dependencies, builds the binaries, runs the race detector and writes HTML and text coverage reports. CI also checks module tidiness and shell scripts.
+- govulncheck checks for reachable vulnerabilities using the stable Go toolchain.
+- A disposable single-node Kind cluster uses default networking for quick application checks. CI validates the manifests against the API, builds and loads all four images, deploys seven replicas, runs diagnostics and smoke tests, and uploads pod status, events and logs. The Kind action removes the cluster when the job ends. The separate four-node lab exercises Cilium and Hubble.
+
+On the cluster host, run `make doctor` for read-only checks of the Kind nodes and API, including missing kubelet configuration and control-plane manifests. Run `make smoke` after deployment with Bash, jq, curl and free local ports 18081 and 18082. This submits one accepted synthetic payment plus invalid requests and checks ledger readback, logs and Prometheus metrics. Use `CLUSTER=name` to target another Kind lab.

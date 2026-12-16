@@ -1,31 +1,84 @@
-name: Go
-
+name: CI
 on:
+  pull_request:
   push:
     branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
     name: Lint and test
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          go-version-file: go.mod
-      - name: Check formatting
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+      - run: go mod tidy -diff
+      - run: shellcheck scripts/*.sh tests/*.sh
+      - run: make check coverage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: |
+            coverage.out
+            coverage.html
+          retention-days: 7
+
+  security:
+    name: Reachable Go vulnerabilities
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  integration:
+    name: Docker and Kind integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLUSTER_NAME: entropy-ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          cluster_name: entropy-ci
+          wait: 180s
+          node_image: mirror.gcr.io/kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
+      - name: Validate resources against the Kubernetes API
         run: |
-          files=$(gofmt -l .)
-          if [ -n "$files" ]; then
-            echo "Run gofmt on these files:"
-            echo "$files"
-            exit 1
-          fi
-      - name: Vet
-        run: go vet ./...
-      - name: Test
-        run: go test ./...
+          kubectl --context kind-entropy-ci apply -f k8s/namespace.yaml
+          kubectl --context kind-entropy-ci apply --dry-run=server --validate=strict -f k8s/
+      - run: make CLUSTER=entropy-ci deploy
+      - run: make CLUSTER=entropy-ci doctor smoke
+      - name: Collect diagnostics
+        if: always()
+        run: |
+          mkdir -p results
+          kubectl --context kind-entropy-ci -n lab get pods,deployments,services -o wide >results/status.txt || true
+          kubectl --context kind-entropy-ci -n lab get events --sort-by=.metadata.creationTimestamp >results/events.txt || true
+          kubectl --context kind-entropy-ci -n lab logs -l app --prefix --tail=100 >results/logs.txt || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: kind-diagnostics
+          path: results/
+          retention-days: 7
