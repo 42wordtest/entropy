@@ -19,3 +19,22 @@ deploy:
 .PHONY: load
 load:
 	go run ./cmd/loadgen $(ARGS)
+
+.PHONY: check coverage smoke doctor
+check:
+	@test -z "$$(gofmt -l .)" || { gofmt -l .; exit 1; }
+	go mod verify
+	go vet ./...
+	go build ./...
+	go test -race -count=1 ./...
+
+coverage:
+	go test -covermode=atomic -coverprofile=coverage.out ./...
+	go tool cover -func=coverage.out
+	go tool cover -html=coverage.out -o coverage.html
+
+smoke:
+	bash tests/smoke.sh kind-$(CLUSTER)
+
+doctor:
+	bash scripts/doctor.sh $(CLUSTER)
