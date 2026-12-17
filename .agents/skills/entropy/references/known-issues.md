@@ -1,5 +1,7 @@
 # Troubleshooting and open risks
 
+Use [entropy status](../../../../docs/cli-status.md) for a read-only snapshot of node and deployment readiness. A healthy snapshot still requires separate payment verification.
+
 ## Past incidents
 
 - A restored host showed running Kind containers and matching kubeconfig and Docker ports, yet API requests reset. Kubelets looped with missing bootstrap configuration. Control-plane manifests, PKI and kubeconfigs were absent under /etc/kubernetes while /var retained old etcd state. The underlying cause was never proven. Run `make doctor`, inspect kubelet journals and static manifests before attempting repair. The user chose a fresh rebuild and verified a payment. Never infer permission to rebuild from that decision.
