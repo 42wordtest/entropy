@@ -15,6 +15,8 @@ Use the [Makefile](../../../../Makefile) from the repository root on the Docker 
 | monitoring | monitoring-kube-prometheus-prometheus | 9090:9090 |
 | chaos-mesh | chaos-dashboard | 2333:2333 |
 
+Inspect fault scope, duration and cleanup guidance offline with [entropy experiments](../../../../docs/cli-experiments.md). Its catalog reflects the CLI build and cannot confirm live injection.
+
 ## Optional changes with side effects
 
 - Pause traffic before `make postgres`. Switching discards memory entries. Keep the generated Secret and 1 GiB PVC together. PostgreSQL 17 uses an internal unencrypted lab connection. Smoke test again.
