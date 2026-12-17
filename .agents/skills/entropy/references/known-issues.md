@@ -8,7 +8,6 @@
 
 ## Code review findings at 71a01bd
 
-- README lists Go 1.25+ while go.mod requires 1.26.0.
 - Payment and ledger handlers decode once without checking EOF. Trailing input can pass. The payment HTTP client permits default redirects, risking unintended ledger POST replay. Reproduce with regression tests.
 - Shared readiness returns 200 even during database failure. There is no graceful shutdown path. Rolling replacement can overlap independent memory stores and eventually loses old entries.
 - The [runner](../../../../scripts/experiment.sh) records resource status but cannot guarantee effect or exclusivity. Abrupt termination can bypass cleanup. Check ownership before removing leftovers. Green probes and low latency can coexist with failed payments.

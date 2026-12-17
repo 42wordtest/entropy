@@ -8,6 +8,10 @@ Prefer concise progress updates and concrete commands with expected results when
 - Assign disjoint files and tests. Give shared integration files and handoff updates one owner. Reconcile dependencies before final verification. Worktrees still share Docker, ports and clusters.
 - Use small meaningful commits and focused PRs. Include evidence, behavior changes, untested paths and rollback implications. Inspect `git diff --check origin/main...HEAD` and changed files before publishing. Verify PR checks at the current head and follow failures through to diagnosis. Leave merging to the maintainer unless instructed otherwise.
 
+## Entropy CLI
+
+Build with `go build -o ./bin/entropy ./cmd/entropy`. Run `./bin/entropy --help` to discover commands in this revision. Each subcommand registers in its own Go file under [cmd/entropy](../../../../cmd/entropy). Keep stdout suitable for pipelines, send diagnostics to stderr and test usage errors separately from operational failures.
+
 ## CI and release
 
 [CI workflow](../../../../.github/workflows/go.yml) runs for PRs, pushes to main and manual dispatch. Reproduce relevant checks locally.

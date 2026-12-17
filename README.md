@@ -4,9 +4,21 @@ A chaos engineering lab for Kubernetes. Trace synthetic GBP payments with Cilium
 
 **Run on a dedicated Linux VM such as Boat** (start with 4 vCPUs and 8 GB RAM). This keeps the cluster and load generator off your workstation and makes the lab easy to discard. Docker Desktop on macOS also works. All four Kind nodes share one host, so the lab simulates worker failures on a single machine.
 
+## Entropy CLI
+
+From the repository root with Go 1.26.0 or later, build the local CLI and inspect the commands available in this checkout.
+
+```sh
+go build -o ./bin/entropy ./cmd/entropy
+./bin/entropy --help
+./bin/entropy version
+```
+
+Use `go install ./cmd/entropy` to install on your Go binary path. Help and version work without a running cluster. Use `entropy help <command>` for syntax. Exit codes are 0 for success, 1 for an operational failure and 2 for incorrect usage. Diagnostics go to stderr.
+
 ## Bootstrap
 
-Requires Docker, Kind, kubectl, Helm, Go 1.25+, Make and curl. Run from the repository root on the cluster host. The tested combination uses Kind 0.33, Kubernetes 1.36.4 and Cilium 1.20.5.
+Requires Docker, Kind, kubectl, Helm, Go 1.26.0+, Make and curl. Run from the repository root on the cluster host. The tested combination uses Kind 0.33, Kubernetes 1.36.4 and Cilium 1.20.5.
 
 ```sh
 kind create cluster --name chaos-lab --config kind.yaml \
