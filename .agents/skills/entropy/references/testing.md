@@ -1,0 +1,25 @@
+# Verification and evidence
+
+## Choose the test by scope
+
+- Local logic and measurement tests use `make check coverage` and `python3 -B -m unittest discover -s tests/experiments`. Use Python 3.10+ for experiments. `make verify-charts` needs Helm, PyYAML, jsonschema and promtool. It checks rendered charts, selectors, Chaos schemas and expressions.
+- `python3 -B tests/experiments/local.py` stops a child account process on loopback. `make database-recovery` stops a disposable PostgreSQL container. Both isolate the application from the personal cluster.
+- On an authorized lab, `make smoke` checks payment, replay, invalid requests, readback, logs and metrics. `make k6` runs a temporary Job through gateway DNS at 10/s for 2 minutes. Gates are failures below 1%, p95 below 500 ms, checks above 99% and zero dropped iterations. Inspect Job logs and exit evidence under results/. For a single forwarded gateway use `make load ARGS="-port 8081 -rate 10 -duration 2m"`.
+- For an authorized live fault follow [experiment instructions](../../../../docs/experiments.md). Verify two ready accounts, no competing tests or policies, controller health and gateway forward. Choose one [manifest](../../../../experiments) from pod-kill, network-delay, packet-loss, partition, dns, cpu-stress, memory-pressure or account-deny. Example `bash scripts/experiment.sh partition --measure` generates its own 10/s traffic across 30/55/30 s windows. Without --measure supply separate traffic. Check removal even after interruption. The Cilium deny persists until removed. Exercise [zero trust](../../../../policies/zero-trust.yaml) separately and remove it before baselines.
+- Keep the three JSON windows together. Record revision, UTC times, topology, skipped work, accepted throughput, errors, p95 including failures, replicas, restarts, CPU throttling and OOM evidence. Verify injection conditions and traffic effects independently. Correlate Hubble, logs and ledger outcomes. Recovery starts at the final window and requires a sustained streak of at least five successes. Cleanup time is excluded.
+
+## Observations on 2026-12-16
+
+**User lab** — Go loadgen via 8081 at 10/s for 120 s. Baseline and manual account pod deletion both accepted 1,200/1,200 with zero skips or errors. Whole-run p95 went from 3.012 to 3.415 ms and p99 from 4.238 to 5.016 ms. Replacement creation to Ready took about 1 s (20:53:20–21 UTC). This does not isolate retry effects or measure end-to-end outage time.
+
+**Disposable four-node lab** — [PR #20](https://github.com/42wordtest/entropy/pull/20) reported 11 healthy scrapes and data from all ten Grafana panels. Chaos Mesh confirmed AllInjected for payment-to-account partition. One gateway forward, 10/s, zero skips.
+
+| Window | Accepted | 503 | p95 ms |
+|---|---:|---:|---:|
+| Before (30 s) | 300 | 0 | 24.102 |
+| Fault (55 s) | 6 | 544 | 2003.997 |
+| Recovery (30 s) | 280 | 20 | 9.171 |
+
+Sustained success started 2.011 s into recovery. Ledger logs contained all 586 accepted IDs and none of 564 failed IDs. Seven replicas stayed available in samples with no observed restarts, OOM or throttling. Separately, PostgreSQL pod replacement on retained storage preserved the keyed ID and one row in about 2 s. Storage loss remains untested.
+
+**Isolated runs** — Account outage repeat produced 70/70 controlled 503s, no outage IDs in ledger logs and sustained success 3.503 s after readiness. The first run skipped seven requests and was invalid. [Docker database recovery](../../../../docs/database.md) took 0.38 s to first successful read including polling. These are individual observations under different workloads.
