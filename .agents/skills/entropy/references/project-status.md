@@ -1,6 +1,6 @@
 # Evidence through 2026-12-17 UTC
 
-[Entropy](https://github.com/42wordtest/entropy) main at `71a01bd` passed [CI](https://github.com/42wordtest/entropy/actions/runs/49909137383). GitHub showed no open issues and four open Dependabot Go builder image PRs #21–24. Refresh before planning. Open PRs are excluded from this snapshot.
+[Entropy](https://github.com/42wordtest/entropy) main at `271b107` passed [CI](https://github.com/42wordtest/entropy/actions/runs/50182780132). GitHub showed no open issues and three open Dependabot Go builder image PRs #21–23. Refresh before planning. Open PRs are excluded from this snapshot.
 
 ## Implemented on main
 
@@ -12,6 +12,7 @@
 - #16 Prometheus, Grafana, Hubble metrics, k6 Jobs, fault manifests and network isolation. #17 account protection, idempotency and optional PostgreSQL.
 - #18 cluster bootstrap, HPA, scanning, manual image publishing and isolated resilience runs. #19 Prometheus Go client 1.25.0 and Go 1.26.0 minimum.
 - [#20](https://github.com/42wordtest/entropy/pull/20) added monitoring verification, measured experiments, database outage testing and optional Argo CD releases.
+- #24 updated the payment-service builder image. #25 added the repository-local Entropy skill.
 
 ## Deployment and verification scope
 
