@@ -2,6 +2,8 @@
 
 ## Choose the test by scope
 
+Read saved measurements offline with [entropy report](../../../../docs/cli-report.md). A successful command confirms report generation only.
+
 - Local logic and measurement tests use `make check coverage` and `python3 -B -m unittest discover -s tests/experiments`. Use Python 3.10+ for experiments. `make verify-charts` needs Helm, PyYAML, jsonschema and promtool. It checks rendered charts, selectors, Chaos schemas and expressions.
 - `python3 -B tests/experiments/local.py` stops a child account process on loopback. `make database-recovery` stops a disposable PostgreSQL container. Both isolate the application from the personal cluster.
 - On an authorized lab, `make smoke` checks payment, replay, invalid requests, readback, logs and metrics. `make k6` runs a temporary Job through gateway DNS at 10/s for 2 minutes. Gates are failures below 1%, p95 below 500 ms, checks above 99% and zero dropped iterations. Inspect Job logs and exit evidence under results/. For a single forwarded gateway use `make load ARGS="-port 8081 -rate 10 -duration 2m"`.
