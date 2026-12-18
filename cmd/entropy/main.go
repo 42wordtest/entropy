@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"runtime/debug"
 	"sort"
+	"syscall"
 )
 
 type command struct {
@@ -67,7 +68,7 @@ func usageErrorf(format string, args ...any) error {
 func helpFlag(arg string) bool { return arg == "--help" || arg == "-h" }
 
 func help(out io.Writer) {
-	fmt.Fprintln(out, "Entropy — Kubernetes resilience lab\n\nUsage: entropy <command> [arguments]\n\nCommands:")
+	fmt.Fprintln(out, "Entropy — Kubernetes chaos engineering lab\n\nUsage: entropy <command> [arguments]\n\nCommands:")
 	names := make([]string, 0, len(commands))
 	for name := range commands {
 		names = append(names, name)
@@ -117,7 +118,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 }
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
 	stop()
 	os.Exit(code)
