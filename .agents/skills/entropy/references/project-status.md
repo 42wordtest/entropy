@@ -1,6 +1,6 @@
 # Evidence through 2026-12-18 UTC
 
-[Entropy](https://github.com/42wordtest/entropy) main at `0c70413` passed [CI](https://github.com/42wordtest/entropy/actions/runs/50185173822). GitHub showed no open issues and three pending Dependabot Go builder updates (#21–23). Refresh before planning.
+[Entropy](https://github.com/42wordtest/entropy) main at `22683db` passed [CI](https://github.com/42wordtest/entropy/actions/runs/50399592295). GitHub showed no open issues and three pending Dependabot Go builder updates (#21–23). Refresh before planning.
 
 ## Implemented on main
 
@@ -17,14 +17,13 @@
 
 ## Sprint 1 branches tested together
 
-The following changes were pending merge at the snapshot above. Architecture, decisions and operating instructions in this handoff describe their combined behavior. Check the target revision before using them.
+PRs #30–34 merged into main. The combined local runs are recorded in [testing](testing.md).
 
 - [#30](https://github.com/42wordtest/entropy/pull/30) replaces the single ledger during Deployment updates.
 - [#31](https://github.com/42wordtest/entropy/pull/31) enforces one bounded JSON value and refuses redirects.
 - [#32](https://github.com/42wordtest/entropy/pull/32) tests explicit replay after a lost ledger response.
 - [#33](https://github.com/42wordtest/entropy/pull/33) drains active requests and probes PostgreSQL readiness.
-
-Deploy all four services from the combined revision. The local image tags are coordinated across these branches. If any intermediate build was loaded into Kind under the same tag, assign fresh tags before deploying.
+- [#34](https://github.com/42wordtest/entropy/pull/34) updated the operating guides and project handoff.
 
 ## Deployment and verification scope
 

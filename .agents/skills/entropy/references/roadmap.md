@@ -1,9 +1,9 @@
 # Proposed priorities
 
-This is a planning backlog. Recheck main and open work before proposing a sprint. The long-term goal is repeatable detection of resilience regressions between application versions.
+This is a planning backlog. Recheck main and open work before proposing a sprint. Prioritize repeatable fault injection, measured impact and recovery comparisons across revisions. Synthetic payments provide the workload.
 
 1. **Trustworthy experiments.** Add mutually exclusive runs, ownership-aware cleanup and a bounded watchdog. Verify fault effect, classify pass, fail or inconclusive per fault, sustain traffic through cleanup and verify payments after replacement. Compare identical workloads across versions.
-2. **Observability.** Instrument retries, breaker state, bulkhead rejection and idempotency. Separate 4xx and 5xx, define payment SLOs and test alerts with promtool. Run chart verification in CI and check provisioned panel data and desired replica counts.
+2. **Observability.** Instrument retries, breaker state, bulkhead rejection and time spent recovering. Separate 4xx and 5xx, define steady-state thresholds and test alerts with promtool. Run chart verification in CI and check provisioned panel data and desired replica counts.
 3. **Deployment consistency.** Review service accounts, disruption budgets and security contexts. Encode PostgreSQL and HPA profiles in Kustomize, align image tags and test reconciliation without losing configuration.
 
-Later candidates include scheduled disposable Cilium and Chaos Mesh runs, worker stop versus drain, saturation and retry storms, progressive rollout and rollback, tracing with Tempo, logs with Loki, database backup and restore, and a double-entry ledger. Choose based on measured gaps.
+Later candidates include scheduled disposable Cilium and Chaos Mesh runs, worker stop versus drain, saturation and retry storms, progressive rollout and rollback, tracing with Tempo, logs with Loki, and database recovery under storage faults. Choose based on measured gaps.
