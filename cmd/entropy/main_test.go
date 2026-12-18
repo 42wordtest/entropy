@@ -38,6 +38,11 @@ func TestDispatch(t *testing.T) {
 }
 
 func TestBuildVersion(t *testing.T) {
+	buildRevision = "fallback"
+	t.Cleanup(func() { buildRevision = "" })
+	if got := buildVersion(&debug.BuildInfo{}); got != "entropy (devel) fallback" {
+		t.Fatal(got)
+	}
 	info := &debug.BuildInfo{
 		Main:     debug.Module{Version: "v0.1.0"},
 		Settings: []debug.BuildSetting{{Key: "vcs.revision", Value: "abcdef"}, {Key: "vcs.modified", Value: "true"}},
@@ -45,7 +50,7 @@ func TestBuildVersion(t *testing.T) {
 	if got := buildVersion(info); got != "entropy v0.1.0 abcdef (modified)" {
 		t.Fatal(got)
 	}
-	if got := buildVersion(nil); got != "entropy (devel)" {
+	if got := buildVersion(nil); got != "entropy (devel) fallback" {
 		t.Fatal(got)
 	}
 }

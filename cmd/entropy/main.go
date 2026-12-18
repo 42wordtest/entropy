@@ -38,6 +38,8 @@ func init() {
 	}})
 }
 
+var buildRevision string
+
 func buildVersion(info *debug.BuildInfo) string {
 	version := "(devel)"
 	var revision, dirty string
@@ -55,6 +57,9 @@ func buildVersion(info *debug.BuildInfo) string {
 				}
 			}
 		}
+	}
+	if revision == "" && buildRevision != "" {
+		revision = " " + buildRevision
 	}
 	return "entropy " + version + revision + dirty
 }
