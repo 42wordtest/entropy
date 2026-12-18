@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/42wordtest/entropy/internal/requestjson"
 	"github.com/42wordtest/entropy/internal/telemetry"
 )
 
@@ -45,7 +46,9 @@ type paymentHandler struct {
 }
 
 func newHandler(accountURL, ledgerURL string, client *http.Client) http.Handler {
-	payments := &paymentHandler{guard: accountGuard{slots: make(chan struct{}, 16)}, accountURL: accountURL, ledgerURL: ledgerURL, client: client}
+	downstream := *client
+	downstream.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	payments := &paymentHandler{guard: accountGuard{slots: make(chan struct{}, 16)}, accountURL: accountURL, ledgerURL: ledgerURL, client: &downstream}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /payments", payments.handlePayment)
 	return telemetry.Wrap("payment-service", mux)
@@ -53,8 +56,7 @@ func newHandler(accountURL, ledgerURL string, client *http.Client) http.Handler 
 
 func (h *paymentHandler) handlePayment(w http.ResponseWriter, r *http.Request) {
 	var p payment
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
-	if err := decoder.Decode(&p); err != nil || len(p.Key) > 128 || !validAccountID.MatchString(p.AccountID) || p.AmountCents <= 0 || p.Currency != "GBP" {
+	if !requestjson.Decode(w, r, &p) || len(p.Key) > 128 || !validAccountID.MatchString(p.AccountID) || p.AmountCents <= 0 || p.Currency != "GBP" {
 		http.Error(w, "invalid payment", http.StatusBadRequest)
 		return
 	}
