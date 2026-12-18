@@ -5,6 +5,9 @@ metadata:
   name: ledger-service
 spec:
   replicas: 1
+  # Independent memory stores cannot serve the same keys during an update.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: ledger-service
@@ -22,7 +25,7 @@ spec:
               app: ledger-service
       containers:
         - name: ledger-service
-          image: ledger-service:v5
+          image: ledger-service:v6
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

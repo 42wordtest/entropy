@@ -25,7 +25,8 @@ for service in gateway payment-service account-service ledger-service; do
   expected=2
   if [[ $service == ledger-service ]]; then expected=1; fi
   "${k[@]}" get deploy "$service" -o json | jq -e --argjson n "$expected" '
-    .status.readyReplicas == $n and .status.updatedReplicas == $n and .spec.replicas == $n'
+    .status.readyReplicas == $n and .status.updatedReplicas == $n and .spec.replicas == $n and
+    (.metadata.name != "ledger-service" or .spec.strategy.type == "Recreate")'
   for endpoint in health/live health/ready metrics; do
     "${k[@]}" get --raw "/api/v1/namespaces/lab/services/$service:http/proxy/$endpoint" >/dev/null
   done
