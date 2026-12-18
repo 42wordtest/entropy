@@ -68,7 +68,7 @@ kubectl --context kind-chaos-lab -n lab logs -l 'app in (gateway,payment-service
 curl -sS http://localhost:8081/metrics
 ```
 
-Each service returns a generated ID if the supplied ID is missing or invalid. JSON request logs include the ID, route, HTTP status and duration. All four services expose `/health/live`, `/health/ready` and Prometheus metrics at `/metrics`. Probes and scrapes are excluded from application metrics. Use a separate port-forward for each service to inspect its own metrics after sending traffic.
+Each service returns a generated ID if the supplied ID is missing or invalid. JSON request logs include the ID, route, HTTP status and duration. All four services expose `/health/live`, `/health/ready` and Prometheus metrics at `/metrics`. In PostgreSQL mode the ledger allows 500 ms for a readiness ping. A failed, busy or timed-out check returns 503 while liveness stays independent. On SIGTERM or interrupt, each service drains active requests for up to 10 seconds. Probes and scrapes are excluded from application metrics. Use a separate port-forward for each service to inspect its own metrics after sending traffic.
 
 - `lab_http_requests_total` counts requests by route and status. Filter with `status=~"[45].."` for errors.
 - `lab_http_request_duration_seconds` records latency by route.
@@ -160,9 +160,11 @@ Apply `kubectl --context kind-chaos-lab apply -f policies/zero-trust.yaml` separ
 
 ## Resilience and optional persistence
 
+Submit one JSON object per payment or ledger write. The 1 MiB request limit includes trailing whitespace. Extra values and trailing garbage return HTTP 400. The payment service refuses redirects from account and ledger services.
+
 Each payment replica admits up to 16 concurrent account lookups including their retries. Five consecutive failed lookups open its circuit for five seconds. The next caller probes the account service while others receive HTTP 503. A successful probe closes the circuit. The ledger write is never automatically retried.
 
-Add a unique `idempotencyKey` of up to 128 bytes to a payment body when a client may replay a request. Identical accepted requests with the same key return the original entry ID. Reusing the key with a different valid amount or account returns HTTP 409. Unkeyed payments are independent. Keys are global to this synthetic ledger. In memory they last only until that ledger process exits.
+Add a unique `idempotencyKey` of up to 128 bytes to a payment body when a client may replay a request. Identical accepted requests with the same key return the original entry ID. Reusing the key with a different valid amount or account returns HTTP 409. Unkeyed payments are independent. Keys are global to this synthetic ledger. In memory they last only until that ledger process exits. A 502 can occur after the ledger has committed. If the original payment had a key and the store still retains it, retry with the same payload and key. An unkeyed retry can create another entry. See the [database recovery test](docs/database.md).
 
 The single ledger replica uses `Recreate` for Deployment updates. Kubernetes stops the old revision before starting its replacement so two independent memory stores cannot accept the same key during a rollout. Keep one replica and pause traffic before updating the ledger. **Every memory-ledger restart loses entries and replay keys.** PostgreSQL preserves committed rows across ledger restarts, but the shared manifest still leaves a gap in availability. Wait for rollout completion, reconnect port-forwards and run `make smoke` before resuming traffic.
 
