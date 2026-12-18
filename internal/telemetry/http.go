@@ -55,7 +55,6 @@ func Wrap(service string, mux *http.ServeMux) http.Handler {
 	return WrapWithReadiness(service, mux, health)
 }
 
-// WrapWithReadiness allows a service to probe dependencies independently of liveness.
 func WrapWithReadiness(service string, mux *http.ServeMux, ready http.HandlerFunc) http.Handler {
 	registry := prometheus.NewRegistry()
 	labels := prometheus.Labels{"service": service}
@@ -119,7 +118,6 @@ func Serve(service string, handler http.Handler) {
 	}
 }
 
-// Keep main alive until active requests finish or the drain budget expires.
 func serve(ctx context.Context, server *http.Server, listener net.Listener, budget time.Duration) error {
 	stopped := make(chan error, 1)
 	go func() { stopped <- server.Serve(listener) }()

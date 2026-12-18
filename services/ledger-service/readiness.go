@@ -6,8 +6,6 @@ import (
 	"time"
 )
 
-// Bound the probe even during connection setup, when the driver may not
-// promptly honor cancellation. Never accumulate background pings.
 func databaseReadiness(ping func(context.Context) error) http.HandlerFunc {
 	busy := make(chan struct{}, 1)
 	return func(w http.ResponseWriter, r *http.Request) {
