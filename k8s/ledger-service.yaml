@@ -5,7 +5,6 @@ metadata:
   name: ledger-service
 spec:
   replicas: 1
-  # Independent memory stores cannot serve the same keys during an update.
   strategy:
     type: Recreate
   selector:
