@@ -8,6 +8,8 @@ import subprocess
 import tempfile
 import time
 from contextlib import ExitStack
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from threading import Thread
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -71,6 +73,56 @@ def request(url, expected, payload=None):
             return json.loads(body)
 
 
+def check_lost_ack(bins, account, ledger, db):
+    # Drop the first 201 between ledger and payment, after the commit.
+    # Record every attempted write so an automatic retry also fails the test.
+    attempts = []
+
+    class LedgerProxy(BaseHTTPRequestHandler):
+        def do_POST(self):
+            attempts.append(None)
+            data = self.rfile.read(int(self.headers["Content-Length"]))
+            req = Request(ledger + self.path, data=data,
+                          headers={"Content-Type": "application/json"})
+            with urlopen(req, timeout=2) as response:
+                body = response.read()
+                attempts[-1] = (response.status, json.loads(body))
+                if len(attempts) == 1:
+                    self.close_connection = True
+                    return
+                self.send_response(response.status)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(body)
+
+    def committed_id():
+        return docker("exec", db, "psql", "-U", "postgres", "-Atc",
+                      "SELECT id FROM entries WHERE payment_key = 'lost-ack'")
+
+    with ExitStack() as stack:
+        proxy = stack.enter_context(HTTPServer(("127.0.0.1", 0), LedgerProxy))
+        thread = Thread(target=proxy.serve_forever)
+        thread.start()
+        stack.callback(thread.join)
+        stack.callback(proxy.shutdown)
+        payment = start(stack, bins / "payment-service", ACCOUNT_SERVICE_URL=account,
+                        LEDGER_SERVICE_URL=f"http://127.0.0.1:{proxy.server_port}")
+        gateway = start(stack, bins / "gateway", PAYMENT_SERVICE_URL=payment)
+        url = gateway + "/payments"
+        payload = dict(accountId="demo", amountCents=100, currency="GBP", idempotencyKey="lost-ack")
+        request(url, 502, payload)
+        entry_id = committed_id()
+        expected = (201, dict(payload, id=entry_id))
+        if not entry_id or attempts != [expected]:
+            raise AssertionError(f"expected a single committed write before retry, got {attempts}")
+        replay = request(url, 200, payload)
+        if replay != dict(status="accepted", entryId=entry_id):
+            raise AssertionError(f"replay changed the committed ID: {replay}")
+        if attempts != [expected, expected] or committed_id() != entry_id:
+            raise AssertionError(f"expected one stable row after explicit retry, got {attempts}")
+        print("Lost ledger acknowledgement: gateway returned 502, keyed retry recovered the only row")
+
+
 def run():
     with ExitStack() as stack:
         bins = Path(stack.enter_context(tempfile.TemporaryDirectory()))
@@ -131,6 +183,8 @@ def run():
             raise AssertionError("second payment reused the first ID")
         check_count(2)
         print("After recovery: stable replay ID, conflict rejected, second payment stored once")
+        check_lost_ack(bins, account, ledger, db)
+        check_count(3)
 
 
 if __name__ == "__main__":
