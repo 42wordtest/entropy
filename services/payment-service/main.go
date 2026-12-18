@@ -46,7 +46,6 @@ type paymentHandler struct {
 }
 
 func newHandler(accountURL, ledgerURL string, client *http.Client) http.Handler {
-	// Redirects can replay a ledger POST. Keep this policy local to the handler.
 	downstream := *client
 	downstream.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	payments := &paymentHandler{guard: accountGuard{slots: make(chan struct{}, 16)}, accountURL: accountURL, ledgerURL: ledgerURL, client: &downstream}
