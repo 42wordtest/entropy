@@ -28,3 +28,9 @@ To stop tracking Git while leaving the workloads running, delete the Application
 ```sh
 kubectl --context kind-chaos-lab -n argocd delete application entropy --cascade=orphan
 ```
+
+## CI and manual delivery
+
+In GitHub Actions, choose **CI → Run workflow**. Normal runs deploy to a new disposable Kind cluster with its own lab namespace. Select **Replace one account pod** to repeat the 15-second k6 workload and delete one account pod after the runner starts. The diagnostics artifact includes timestamped pod state, gateway metrics, k6 logs and exit status. The workflow never connects to the home cluster.
+
+To publish from main, explicitly select **Publish tested Linux amd64 images**. After all checks pass, a separate job pushes the four tested images to `ghcr.io/<owner>/entropy/<service>:sha-<full commit>` and records digests in the run summary. Publishing is off by default. Local `make deploy` continues to build native images. For local rollback, check out a known good commit and deploy its versioned images. Replacing the default ledger discards its in-memory data.

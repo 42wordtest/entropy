@@ -1,6 +1,6 @@
 # Payment path
 
-Entropy is a local Kubernetes lab for measuring how failures affect synthetic payments and comparing resilience across revisions. All HTTP services listen on 8080 by default. See [services](../../../../services) and [manifests](../../../../k8s) for the implementation and internal Service DNS.
+Entropy is a local Kubernetes chaos engineering lab for measuring how failures affect synthetic traffic and comparing resilience across revisions. All HTTP services listen on 8080 by default. See [services](../../../../services) and [manifests](../../../../k8s) for the implementation and internal Service DNS.
 
 | Service | Default replicas | Contract |
 |---|---:|---|

@@ -16,16 +16,16 @@ This builds and starts the four binaries on temporary loopback ports with an in-
 Run only on the dedicated lab with the gateway forwarding to port 8081, two healthy account replicas and the relevant controller installed. Start the forward in a separate terminal. Keep other load generators and experiments stopped.
 
 ```sh
-kubectl --context kind-chaos-lab -n lab port-forward svc/gateway 8081:8080
+make gateway
 ```
 
 When ready to inject a real fault, choose a single manifest name from `experiments/`. One example is a delay on outgoing account traffic.
 
 ```sh
-bash scripts/experiment.sh network-delay --measure
+make experiment FAULT=network-delay
 ```
 
-The optional flag sends 10 requests/second with up to 32 simultaneous requests. It stops before fault creation on an unhealthy 30-second baseline. It measures 55 seconds after resource creation, collects status and events, removes the resource and measures a 30-second recovery window. The status captures the request to inject a fault. Verify effective injection using controller conditions, Hubble and the dashboard. In particular a pod replacement can complete near the start of the middle window. If interrupted, verify removal and manually delete the specific experiment if necessary.
+The Make target enables measurement and sends 10 requests/second with up to 32 simultaneous requests. It stops before fault creation on an unhealthy 30-second baseline. It measures 55 seconds after resource creation, collects status and events, removes the resource and measures a 30-second recovery window. The status captures the request to inject a fault. Verify effective injection using controller conditions, Hubble and the dashboard. In particular a pod replacement can complete near the start of the middle window. If interrupted, verify removal and manually delete the specific experiment if necessary.
 
 Use the dashboard over the recorded UTC range to compare ready replicas, CPU throttling, restarts and memory. Inspect pod events and termination reasons before reporting OOMs. A Service port-forward uses a single gateway replica. Recovery in the report is measured from the first scheduled request of the final window to the first success of a final uninterrupted streak of at least five successful completions. It excludes time spent cleaning up. Measure Kubernetes replacement time separately using pod timestamps.
 

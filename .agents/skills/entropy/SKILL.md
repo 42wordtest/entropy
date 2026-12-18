@@ -1,11 +1,11 @@
 ---
 name: entropy
-description: Resume development, review changes, operate the local Kubernetes payments lab or interpret resilience experiments in 42wordtest/entropy. Use for Entropy project status, planning, CI, deployment and handoff updates.
+description: Resume development, review changes, operate the local Kubernetes chaos engineering lab or interpret resilience experiments in 42wordtest/entropy. Use for Entropy project status, planning, CI, deployment and handoff updates.
 ---
 
 # Entropy
 
-Use synthetic data only. Determine the requested scope and inspect the checkout before acting. For status or planning, fetch origin/main and compare the current branch, merged PRs, open issues and CI. Prefer current implementation over historical notes. If remote access fails, date the available evidence and state the gap.
+Focus development on chaos engineering. Use synthetic payments as traffic for measuring fault impact and recovery. Keep payment features and replay tests secondary to those experiments. Use synthetic data only. Determine the requested scope and inspect the checkout before acting. For status or planning, fetch origin/main and compare the current branch, merged PRs, open issues and CI. Prefer current implementation over historical notes. If remote access fails, date the available evidence and state the gap.
 
 ## Read only what the task needs
 
