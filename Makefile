@@ -51,9 +51,12 @@ k6:
 postgres:
 	bash scripts/postgres.sh
 
-.PHONY: cluster-up autoscaling
+.PHONY: cluster-up cilium autoscaling
 cluster-up:
 	bash scripts/cluster-up.sh
+
+cilium:
+	bash scripts/cluster-up.sh cilium
 
 autoscaling:
 	bash scripts/install.sh autoscaling
@@ -71,3 +74,10 @@ verify-charts:
 
 database-recovery:
 	python3 tests/database/outage.py
+
+.PHONY: gateway experiment
+gateway:
+	$(KUBECTL) port-forward svc/gateway 8081:8080
+
+experiment:
+	bash scripts/experiment.sh "$$FAULT" --measure
