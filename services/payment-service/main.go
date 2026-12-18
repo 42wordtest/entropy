@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/42wordtest/entropy/internal/requestjson"
 	"github.com/42wordtest/entropy/internal/telemetry"
 )
 
@@ -53,8 +54,7 @@ func newHandler(accountURL, ledgerURL string, client *http.Client) http.Handler 
 
 func (h *paymentHandler) handlePayment(w http.ResponseWriter, r *http.Request) {
 	var p payment
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
-	if err := decoder.Decode(&p); err != nil || len(p.Key) > 128 || !validAccountID.MatchString(p.AccountID) || p.AmountCents <= 0 || p.Currency != "GBP" {
+	if !requestjson.Decode(w, r, &p) || len(p.Key) > 128 || !validAccountID.MatchString(p.AccountID) || p.AmountCents <= 0 || p.Currency != "GBP" {
 		http.Error(w, "invalid payment", http.StatusBadRequest)
 		return
 	}

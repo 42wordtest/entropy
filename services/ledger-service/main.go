@@ -12,6 +12,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/42wordtest/entropy/internal/requestjson"
 	"github.com/42wordtest/entropy/internal/telemetry"
 )
 
@@ -34,7 +35,7 @@ func handlerWithStore(store entryStore) http.Handler {
 }
 func (l *ledger) create(w http.ResponseWriter, r *http.Request) {
 	var e entry
-	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&e) != nil || len(e.Key) > 128 || e.ID != "" || e.AccountID == "" || e.AmountCents <= 0 || e.Currency != "GBP" {
+	if !requestjson.Decode(w, r, &e) || len(e.Key) > 128 || e.ID != "" || e.AccountID == "" || e.AmountCents <= 0 || e.Currency != "GBP" {
 		http.Error(w, "invalid entry", http.StatusBadRequest)
 		return
 	}
