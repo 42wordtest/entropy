@@ -69,7 +69,7 @@ def request(url, expected, payload=None):
         body = response.read()
         if response.status != expected:
             raise AssertionError(f"{url} expected {expected}, got {response.status} {body!r}")
-        if expected == 200:
+        if expected == 200 and body:
             return json.loads(body)
 
 
@@ -162,6 +162,8 @@ def run():
         print("Before outage: payment accepted and one row persisted", flush=True)
 
         docker("stop", "-t", "10", db)
+        request(ledger + "/health/live", 200)
+        request(ledger + "/health/ready", 503)
         request(entry_url, 503)
         request(url, 502, second)
         print("During outage: ledger returned 503 and gateway returned 502", flush=True)
@@ -169,6 +171,7 @@ def run():
         started = time.monotonic()
         docker("start", db)
         wait_ready(db_ready, "PostgreSQL recovery")
+        request(ledger + "/health/ready", 200)
         check_count(1)
         if request(entry_url, 200) != dict(original, id=accepted["entryId"]):
             raise AssertionError("original entry changed")

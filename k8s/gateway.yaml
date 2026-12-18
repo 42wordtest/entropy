@@ -22,7 +22,7 @@ spec:
               app: gateway
       containers:
         - name: gateway
-          image: gateway:v1
+          image: gateway:v2
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

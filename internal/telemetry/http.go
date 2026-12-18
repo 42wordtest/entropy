@@ -6,10 +6,13 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"regexp"
 	"strconv"
+	"syscall"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -49,6 +52,10 @@ func (w *response) WriteHeader(code int) {
 }
 
 func Wrap(service string, mux *http.ServeMux) http.Handler {
+	return WrapWithReadiness(service, mux, health)
+}
+
+func WrapWithReadiness(service string, mux *http.ServeMux, ready http.HandlerFunc) http.Handler {
 	registry := prometheus.NewRegistry()
 	labels := prometheus.Labels{"service": service}
 	requests := prometheus.NewCounterVec(prometheus.CounterOpts{Name: "lab_http_requests_total", Help: "Application requests by route and HTTP status.", ConstLabels: labels}, []string{"route", "status"})
@@ -57,7 +64,7 @@ func Wrap(service string, mux *http.ServeMux) http.Handler {
 	registry.MustRegister(requests, duration, downstream)
 	mux.Handle("GET /metrics", promhttp.HandlerFor(registry, promhttp.HandlerOpts{}))
 	mux.HandleFunc("GET /health/live", health)
-	mux.HandleFunc("GET /health/ready", health)
+	mux.HandleFunc("GET /health/ready", ready)
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", service)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, route := mux.Handler(r)
@@ -99,8 +106,31 @@ func Serve(service string, handler http.Handler) {
 	}
 	server := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second}
 	logger.Info("listening", "address", server.Addr)
-	if err := server.ListenAndServe(); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	listener, err := net.Listen("tcp", addr)
+	if err == nil {
+		err = serve(ctx, server, listener, 10*time.Second)
+	}
+	if err != nil {
 		logger.Error("server stopped", "error", err)
 		os.Exit(1)
+	}
+}
+
+func serve(ctx context.Context, server *http.Server, listener net.Listener, budget time.Duration) error {
+	stopped := make(chan error, 1)
+	go func() { stopped <- server.Serve(listener) }()
+	select {
+	case err := <-stopped:
+		return err
+	case <-ctx.Done():
+		drain, cancel := context.WithTimeout(context.Background(), budget)
+		defer cancel()
+		if err := server.Shutdown(drain); err != nil {
+			_ = server.Close()
+			return err
+		}
+		return nil
 	}
 }
