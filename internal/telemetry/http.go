@@ -52,6 +52,11 @@ func (w *response) WriteHeader(code int) {
 }
 
 func Wrap(service string, mux *http.ServeMux) http.Handler {
+	return WrapWithReadiness(service, mux, health)
+}
+
+// WrapWithReadiness allows a service to probe dependencies independently of liveness.
+func WrapWithReadiness(service string, mux *http.ServeMux, ready http.HandlerFunc) http.Handler {
 	registry := prometheus.NewRegistry()
 	labels := prometheus.Labels{"service": service}
 	requests := prometheus.NewCounterVec(prometheus.CounterOpts{Name: "lab_http_requests_total", Help: "Application requests by route and HTTP status.", ConstLabels: labels}, []string{"route", "status"})
@@ -60,7 +65,7 @@ func Wrap(service string, mux *http.ServeMux) http.Handler {
 	registry.MustRegister(requests, duration, downstream)
 	mux.Handle("GET /metrics", promhttp.HandlerFor(registry, promhttp.HandlerOpts{}))
 	mux.HandleFunc("GET /health/live", health)
-	mux.HandleFunc("GET /health/ready", health)
+	mux.HandleFunc("GET /health/ready", ready)
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", service)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, route := mux.Handler(r)

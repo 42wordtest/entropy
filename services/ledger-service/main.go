@@ -30,6 +30,9 @@ func handlerWithStore(store entryStore) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /entries", l.create)
 	mux.HandleFunc("GET /entries/{id}", l.get)
+	if pg, ok := store.(postgresStore); ok {
+		return telemetry.WrapWithReadiness("ledger-service", mux, databaseReadiness(pg.db.PingContext))
+	}
 	return telemetry.Wrap("ledger-service", mux)
 }
 func (l *ledger) create(w http.ResponseWriter, r *http.Request) {
