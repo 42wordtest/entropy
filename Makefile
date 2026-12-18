@@ -77,7 +77,7 @@ database-recovery:
 
 .PHONY: gateway experiment
 gateway:
-	$(KUBECTL) port-forward svc/gateway 8081:8080
+	kubectl --context kind-chaos-lab -n lab port-forward svc/gateway 8081:8080
 
 experiment:
 	bash scripts/experiment.sh "$$FAULT" --measure

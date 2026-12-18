@@ -51,3 +51,19 @@ esac
                                  scenario != "installed")
                 self.assertIn("rollout status ds/cilium", calls)
                 self.assertIn("wait nodes --all", calls)
+
+    def test_measured_fault_uses_lab_gateway(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "scripts").mkdir()
+            (root / "scripts/experiment.sh").write_text('printf "%s\\n" "$@"\n')
+            tool = root / "kubectl"
+            tool.write_text('#!/bin/bash\necho "$*"\n')
+            tool.chmod(0o755)
+            output = subprocess.check_output(
+                ["make", "-s", "-f", ROOT / "Makefile", "gateway", "experiment",
+                 "FAULT=pod-kill", "CLUSTER=other"], cwd=root, text=True,
+                env=dict(os.environ, PATH=tmp + os.pathsep + os.environ["PATH"]))
+            self.assertEqual(output.splitlines(), [
+                "--context kind-chaos-lab -n lab port-forward svc/gateway 8081:8080",
+                "pod-kill", "--measure"])
