@@ -25,6 +25,7 @@ type nodeStatus struct {
 }
 
 type deploymentStatus struct {
+	Image   string `json:"image,omitempty"`
 	Name    string `json:"name"`
 	Present bool   `json:"present"`
 	Ready   int    `json:"ready"`
@@ -104,8 +105,15 @@ func loadStatus(ctx context.Context, errOut io.Writer) (labStatus, error) {
 	var deployments struct {
 		Items []struct {
 			Metadata struct{ Name string }
-			Spec     struct{ Replicas int }
-			Status   struct{ ReadyReplicas int }
+			Spec     struct {
+				Replicas int
+				Template struct {
+					Spec struct {
+						Containers []struct{ Name, Image string }
+					}
+				}
+			}
+			Status struct{ ReadyReplicas int }
 		}
 	}
 	if err := get("deployments", &deployments, "-n", "lab"); err != nil {
@@ -129,6 +137,11 @@ func loadStatus(ctx context.Context, errOut io.Writer) (labStatus, error) {
 		for _, item := range deployments.Items {
 			if item.Metadata.Name == name {
 				d.Present = true
+				for _, container := range item.Spec.Template.Spec.Containers {
+					if container.Name == name {
+						d.Image = container.Image
+					}
+				}
 				d.Desired = item.Spec.Replicas
 				d.Ready = item.Status.ReadyReplicas
 				break
