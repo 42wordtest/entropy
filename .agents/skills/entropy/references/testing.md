@@ -2,6 +2,8 @@
 
 ## Choose the test by scope
 
+For CLI pod replacement use [the run guide](../../../../docs/cli-run.md). The offline dry run makes no cluster requests. On a confirmed dedicated lab, check `./bin/entropy doctor` and stop external traffic. The CLI manages its own forward and measures the workload during a single Kubernetes deletion. Keep this separate from the Chaos Mesh manifest exercise.
+
 Read saved measurements offline with [entropy report](../../../../docs/cli-report.md). A successful command confirms report generation only.
 
 - Local logic and measurement tests use `make check coverage` and `python3 -B -m unittest discover -s tests/experiments`. Use Python 3.10+ for experiments. `make verify-charts` needs Helm, PyYAML, jsonschema and promtool. It checks rendered charts, selectors, Chaos schemas and expressions.
@@ -31,3 +33,7 @@ Sustained success started 2.011 s into recovery. Ledger logs contained all 586 a
 The [Sprint 1 branches](project-status.md) were combined locally on 0c70413 (9a9a8c7, b58eb3e, 59300ed and 41f8a7f). At 10 requests/s on loopback the baseline accepted 50/50. During the seven-second account outage all 70 requests returned 503 and none reached the ledger logs. The recovery window had 35 failures followed by 65 successes, sustained from 3.511 s. No requests were skipped. The disposable PostgreSQL test verified readiness failure with live process, recovery and a single stable row after losing a committed reply. The first successful read took 0.34 s including startup. These timings describe individual local runs.
 
 Adding the decoder boundary test at 4651c7a brought the combined verification through `make check coverage` with 78.4% statement coverage. No live deployment was performed.
+
+## CLI experiment verification on 2026-12-18
+
+A disposable four-node Kind 0.33 lab with Kubernetes 1.36.4 and default Kind networking ran the services from 50c800f with the CLI from 709b731. A concurrent baseline was rejected and SIGTERM during the first baseline released the lock. A subsequent one-shot pod deletion accepted 300/300, 550/550 and 300/300 at 10/s through one gateway forward with zero skips. Respective p95 values were 53.292, 37.838 and 30.582 ms. The CLI observed a replacement with the same surviving peer after 1.590 s including API and polling time. No outage was observed. This exercise used neither Cilium nor Chaos Mesh.

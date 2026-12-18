@@ -12,5 +12,6 @@ Use [entropy status](../../../../docs/cli-status.md) for a read-only snapshot of
 
 - The memory ledger loses replay history on restart. Recreate limits overlap during Deployment updates. It cannot fence a manually created second writer or recover lost keys. A lost response to an unkeyed write remains ambiguous.
 - A successful database ping reports connectivity only. Check an actual payment and readback after recovery.
-- The [runner](../../../../scripts/experiment.sh) records resource status but cannot guarantee effect or exclusivity. Abrupt termination can bypass cleanup. Check ownership before removing leftovers. Green probes and low latency can coexist with failed payments.
+- CLI measurements share a ConfigMap lock. External loads and the Make runner do not acquire it. A hard kill or API outage can leave a stale lock. Inspect ownership and confirm recovery per the [CLI guide](../../../../docs/cli-run.md).
+- The [manifest runner](../../../../scripts/experiment.sh) records resource status but cannot guarantee effect or exclusivity. Abrupt termination can bypass cleanup. Check ownership before removing leftovers. Green probes and low latency can coexist with failed payments.
 - CI uses default Kind networking, leaving the full Cilium and Chaos path outside routine PR verification. These findings are review observations, separate from GitHub issue status.

@@ -1,6 +1,6 @@
 # Evidence through 2026-12-18 UTC
 
-[Entropy](https://github.com/42wordtest/entropy) main at `22683db` passed [CI](https://github.com/42wordtest/entropy/actions/runs/50399592295). GitHub showed no open issues and three pending Dependabot Go builder updates (#21–23). Refresh before planning.
+[Entropy](https://github.com/42wordtest/entropy) main at `50c800f` passed [CI](https://github.com/42wordtest/entropy/actions/runs/50405178075). GitHub showed no open issues and three pending Dependabot Go builder updates (#21–23). Refresh before planning.
 
 ## Implemented on main
 
@@ -15,15 +15,19 @@
 - #24 updated the payment-service builder image. #25 added the repository-local Entropy skill.
 - #26–29 added the Entropy CLI, read-only status, offline experiment catalog and saved measurement reports.
 
-## Sprint 1 branches tested together
-
-PRs #30–34 merged into main. The combined local runs are recorded in [testing](testing.md).
+## Merged lab changes
 
 - [#30](https://github.com/42wordtest/entropy/pull/30) replaces the single ledger during Deployment updates.
 - [#31](https://github.com/42wordtest/entropy/pull/31) enforces one bounded JSON value and refuses redirects.
 - [#32](https://github.com/42wordtest/entropy/pull/32) tests explicit replay after a lost ledger response.
 - [#33](https://github.com/42wordtest/entropy/pull/33) drains active requests and probes PostgreSQL readiness.
 - [#34](https://github.com/42wordtest/entropy/pull/34) updated the operating guides and project handoff.
+
+- [#35](https://github.com/42wordtest/entropy/pull/35) added standalone Cilium setup and Make targets for measured manifest experiments.
+
+## CLI engine under review
+
+The CLI branch adds a guarded single-pod experiment, automatic forwarding, baseline measurement, local history and comparisons. See the [run guide](../../../../docs/cli-run.md). Verify merge status before using these commands on main.
 
 ## Deployment and verification scope
 

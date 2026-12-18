@@ -13,6 +13,7 @@ Focus development on chaos engineering. Use synthetic payments as traffic for me
 - [Architecture](references/architecture.md) for service contracts, deadlines and state.
 - [Development workflow](references/development-workflow.md) for parallel work, commits, PRs and CI.
 - [Infrastructure](references/infrastructure.md) for provisioning, dashboards and delivery.
+- [CLI experiment workflow](../../../docs/cli-run.md) for doctor, baseline, one-shot pod replacement, locking, verdicts and comparisons.
 - [Testing](references/testing.md) for test selection, experiments and measured outcomes.
 - [Known issues](references/known-issues.md) for past incidents and unresolved risks.
 - [Roadmap](references/roadmap.md) for proposed priorities.
