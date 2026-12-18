@@ -74,8 +74,6 @@ def request(url, expected, payload=None):
 
 
 def check_lost_ack(bins, account, ledger, db):
-    # Drop the first 201 between ledger and payment, after the commit.
-    # Record every attempted write so an automatic retry also fails the test.
     attempts = []
 
     class LedgerProxy(BaseHTTPRequestHandler):
