@@ -1,6 +1,6 @@
-# Evidence through 2026-12-17 UTC
+# Evidence through 2026-12-18 UTC
 
-[Entropy](https://github.com/42wordtest/entropy) main at `271b107` passed [CI](https://github.com/42wordtest/entropy/actions/runs/50182780132). GitHub showed no open issues and three open Dependabot Go builder image PRs #21–23. Refresh before planning. Open PRs are excluded from this snapshot.
+[Entropy](https://github.com/42wordtest/entropy) main at `0c70413` passed [CI](https://github.com/42wordtest/entropy/actions/runs/50185173822). GitHub showed no open issues and three pending Dependabot Go builder updates (#21–23). Refresh before planning.
 
 ## Implemented on main
 
@@ -13,6 +13,18 @@
 - #18 cluster bootstrap, HPA, scanning, manual image publishing and isolated resilience runs. #19 Prometheus Go client 1.25.0 and Go 1.26.0 minimum.
 - [#20](https://github.com/42wordtest/entropy/pull/20) added monitoring verification, measured experiments, database outage testing and optional Argo CD releases.
 - #24 updated the payment-service builder image. #25 added the repository-local Entropy skill.
+- #26–29 added the Entropy CLI, read-only status, offline experiment catalog and saved measurement reports.
+
+## Sprint 1 branches tested together
+
+The following changes were pending merge at the snapshot above. Architecture, decisions and operating instructions in this handoff describe their combined behavior. Check the target revision before using them.
+
+- [#30](https://github.com/42wordtest/entropy/pull/30) replaces the single ledger during Deployment updates.
+- [#31](https://github.com/42wordtest/entropy/pull/31) enforces one bounded JSON value and refuses redirects.
+- [#32](https://github.com/42wordtest/entropy/pull/32) tests explicit replay after a lost ledger response.
+- [#33](https://github.com/42wordtest/entropy/pull/33) drains active requests and probes PostgreSQL readiness.
+
+Deploy all four services from the combined revision. The local image tags are coordinated across these branches. If any intermediate build was loaded into Kind under the same tag, assign fresh tags before deploying.
 
 ## Deployment and verification scope
 
