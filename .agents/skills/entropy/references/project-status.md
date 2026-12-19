@@ -1,6 +1,6 @@
-# Evidence through 2026-12-18 UTC
+# Evidence through 2026-12-19 UTC
 
-[Entropy](https://github.com/42wordtest/entropy) main at `50c800f` passed [CI](https://github.com/42wordtest/entropy/actions/runs/50405178075). GitHub showed no open issues and three pending Dependabot Go builder updates (#21–23). Refresh before planning.
+[Entropy](https://github.com/42wordtest/entropy) main at `ba77a5b` passed [CI](https://github.com/42wordtest/entropy/actions/runs/50415534116). GitHub showed no open issues and three pending Dependabot Go builder updates (#21–23). Refresh before planning.
 
 ## Implemented on main
 
@@ -22,12 +22,12 @@
 - [#32](https://github.com/42wordtest/entropy/pull/32) tests explicit replay after a lost ledger response.
 - [#33](https://github.com/42wordtest/entropy/pull/33) drains active requests and probes PostgreSQL readiness.
 - [#34](https://github.com/42wordtest/entropy/pull/34) updated the operating guides and project handoff.
-
 - [#35](https://github.com/42wordtest/entropy/pull/35) added standalone Cilium setup and Make targets for measured manifest experiments.
+- [#36](https://github.com/42wordtest/entropy/pull/36) and [#37](https://github.com/42wordtest/entropy/pull/37) delivered the [guarded CLI pod replacement workflow](../../../../docs/cli-run.md), forwarding, baseline measurement, history and comparisons.
 
-## CLI engine under review
+## CI work at handoff
 
-The CLI branch adds a guarded single-pod experiment, automatic forwarding, baseline measurement, local history and comparisons. See the [run guide](../../../../docs/cli-run.md). Verify merge status before using these commands on main.
+Track [four-node verification](https://github.com/42wordtest/entropy/pull/38) and [expanded hosted checks](https://github.com/42wordtest/entropy/pull/39) separately. Verify merge and current checks before assuming either is active. The maintainer verified tools and Docker on a template fork. Nova 1.0.29 ran four test jobs over two local SSH aliases with simulated low load. Actual high load blocked scheduling. Live GitHub-to-Boat operation and automatic dispatch remain unverified.
 
 ## Deployment and verification scope
 

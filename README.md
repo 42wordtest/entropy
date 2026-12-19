@@ -112,6 +112,10 @@ Build the optional CLI with `go build -o ./bin/entropy ./cmd/entropy`. Use `./bi
 
 When changing service code, bump the corresponding image tags in `k8s/` before deploying. Pause traffic for ledger updates. Replacing the default ledger loses its in-memory data. Restore two fixed account replicas before repeating baseline checks.
 
+## Continuous integration
+
+GitHub runs verification on pull requests. The optional [Nova workflow](docs/nova-ci.md) distributes checks across disposable Boat VMs on trusted main. It checks CPU, available memory and disk space before assigning a job.
+
 ## Cleanup
 
 Stop port-forwards with Ctrl-C. To permanently discard the dedicated cluster and its data, run `kind delete cluster --name chaos-lab` after checking the target and backing up anything you need. Stop the VM separately.
