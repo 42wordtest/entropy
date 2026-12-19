@@ -1,0 +1,57 @@
+name: Nova
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      resilience:
+        description: Include four-node pod replacement on a large builder
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  coordinator:
+    name: Test scheduler and verify coordinator downloads
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest discover -s tests/ci -v
+      - run: bash scripts/ci/coordinator.sh
+
+  pool:
+    name: Run trusted main on Boat
+    needs: coordinator
+    if: github.repository == '42wordtest/entropy' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && vars.NOVA_ON_MAIN == 'true'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    environment: nova-ci
+    concurrency:
+      group: entropy-boat
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: bash scripts/ci/coordinator.sh
+      - name: Authenticate coordinator
+        env:
+          BOAT_API_KEY: ${{ secrets.BOAT_API_KEY }}
+        run: |
+          : "${BOAT_API_KEY:?Set BOAT_API_KEY in nova-ci}"
+          printf '%s' "$BOAT_API_KEY" | boat --no-update login --key-stdin --json >/dev/null
+      - name: Distribute checks across two temporary builders
+        env:
+          TEMPLATE: ${{ vars.BOAT_TEMPLATE_ID }}
+          RESILIENCE: ${{ inputs.resilience }}
+        run: |
+          tasks=(check charts coverage database outage)
+          if [[ $RESILIENCE == true ]]; then tasks=(resilience "${tasks[@]}"); fi
+          python3 -B scripts/ci/boat_pool.py --template "${TEMPLATE:?Set BOAT_TEMPLATE_ID in nova-ci}" --count 2 -- "${tasks[@]}"
