@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 k=(kubectl --context kind-chaos-lab -n lab)
-kind get clusters | grep -Fxq chaos-lab
+clusters=$(kind get clusters)
+grep -Fxq chaos-lab <<<"$clusters"
 if [[ -z $("${k[@]}" get secret ledger-db --ignore-not-found -o name) ]]; then
   if [[ -n $("${k[@]}" get pvc data-postgres-0 --ignore-not-found -o name) ]]; then
     echo "Restore the ledger-db Secret for the existing volume first." >&2

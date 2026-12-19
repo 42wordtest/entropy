@@ -52,11 +52,11 @@ func (l *ledger) create(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	saved, err := l.store.insert(ctx, e)
 	if err != nil {
-		http.Error(w, "ledger unavailable", 503)
+		http.Error(w, "ledger unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	if saved.AccountID != e.AccountID || saved.AmountCents != e.AmountCents || saved.Currency != e.Currency {
-		http.Error(w, "idempotency key conflict", 409)
+		http.Error(w, "idempotency key conflict", http.StatusConflict)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -72,7 +72,7 @@ func (l *ledger) get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "ledger unavailable", 503)
+		http.Error(w, "ledger unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

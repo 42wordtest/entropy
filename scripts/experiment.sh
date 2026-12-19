@@ -9,7 +9,8 @@ if [[ $# -gt 2 || ( $# == 2 && $2 != --measure ) ]]; then
   echo "Usage: bash scripts/experiment.sh FAULT [--measure]" >&2
   exit 2
 fi
-kind get clusters | grep -Fxq chaos-lab
+clusters=$(kind get clusters)
+grep -Fxq chaos-lab <<<"$clusters"
 k=(kubectl --context kind-chaos-lab -n lab)
 file="experiments/$1.yaml"
 out="results/$1-$(date -u +%Y%m%d%H%M%S)"
