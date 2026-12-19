@@ -1,7 +1,7 @@
 # Read a saved experiment
 
-Use the directory from a [measured experiment](experiments.md) containing
-`before.json`, `during.json` and `after.json`.
+Use the directory from a [CLI run](cli-run.md) or [measured manifest experiment](experiments.md) containing
+`before.json`, `during.json` and `after.json`. A CLI baseline uses `before.json` and `metadata.json` only. Completed CLI runs show their recorded verdict in text mode.
 
 ```sh
 entropy report "$run_dir"

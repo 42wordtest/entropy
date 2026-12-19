@@ -81,3 +81,7 @@ gateway:
 
 experiment:
 	bash scripts/experiment.sh "$$FAULT" --measure
+
+.PHONY: cli
+cli:
+	go build -ldflags "-X main.buildRevision=$$(git rev-parse --verify HEAD 2>/dev/null)" -o ./bin/entropy ./cmd/entropy

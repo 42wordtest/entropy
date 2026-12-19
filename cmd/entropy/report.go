@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -73,6 +74,13 @@ func runReport(_ context.Context, args []string, out, _ io.Writer) error {
 	}
 
 	phases := []string{"before", "during", "after"}
+	m, metaErr := readRecord(flags.Arg(0))
+	if metaErr != nil && !errors.Is(metaErr, os.ErrNotExist) {
+		return metaErr
+	}
+	if m.Experiment == "baseline" {
+		phases = phases[:1]
+	}
 	windows := make(map[string]reportSummary)
 	skipped := false
 	for _, name := range phases {
@@ -95,10 +103,18 @@ func runReport(_ context.Context, args []string, out, _ io.Writer) error {
 		fmt.Fprintf(table, "%s\t%d\t%d\t%d\t%s\t%.3f\t%s\n", name, s.Seconds, *s.Requests, *s.Skipped, reportNumber(s.ErrorPct), *s.AcceptedPerSecond, reportNumber(s.P95))
 	}
 	table.Flush()
-	if recovered := windows["after"].Recovered; recovered != nil {
-		fmt.Fprintf(&b, "Sustained success began %.3f s into the after window (excludes cleanup).\n", *recovered)
-	} else {
-		b.WriteString("Sustained success unconfirmed in the after window.\n")
+	if m.Experiment != "baseline" {
+		if recovered := windows["after"].Recovered; recovered != nil {
+			fmt.Fprintf(&b, "Sustained success began %.3f s into the after window (excludes cleanup).\n", *recovered)
+		} else {
+			b.WriteString("Sustained success unconfirmed in the after window.\n")
+		}
+	}
+	if !m.Finished.IsZero() {
+		fmt.Fprintf(&b, "Verdict: %s\n", m.Verdict)
+		if m.Reason != "" {
+			fmt.Fprintln(&b, m.Reason)
+		}
 	}
 	if skipped {
 		b.WriteString("Warning: skipped requests invalidate the scheduled workload comparison.\n")

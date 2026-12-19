@@ -29,15 +29,28 @@ make cilium
 
 This installs Cilium when absent using the [lab values](infrastructure/cilium/values.yaml). If the Cilium DaemonSet exists, the command waits for readiness without upgrading it. It refuses a missing cluster or detected Kindnet. Skip this step after a successful `make cluster-up`.
 
-## 2. Establish a baseline
+## 2. Run the first experiment with the CLI
+
+**Hypothesis** — With two ready account replicas, traffic should continue while Kubernetes replaces one pod. Run the CLI from the lab host. Stop other load generators and experiments first.
 
 ```sh
-make k6
+make cli
+./bin/entropy doctor
+./bin/entropy run pod-kill --dry-run
 ```
 
-A temporary Job sends 10 requests per second for two minutes through gateway DNS. Check `results/payments-*/` for logs and exit status. The baseline requires fewer than 1% failed requests, p95 below 500 ms, more than 99% accepted checks and zero dropped iterations. Resolve failures before injecting a fault.
+The dry run prints an offline plan. The next command **deletes one account pod** in the dedicated lab. It opens its own gateway forward, measures a healthy baseline, injects the fault, checks replacement and recovery, and prints a report. It works without Chaos Mesh.
 
-## 3. Enable observation and fault injection
+```sh
+./bin/entropy run pod-kill
+./bin/entropy history
+```
+
+Expect about two minutes at 10 synthetic requests per second. The three windows are 30 seconds before the fault, 55 seconds covering replacement and 30 seconds after. Run `./bin/entropy baseline` for traffic alone. See [running experiments](docs/cli-run.md) for verdicts, safety checks, saved reports and comparisons.
+
+## 3. Optional in-cluster baseline and monitoring
+
+`make k6` runs a separate two-minute baseline through gateway DNS at 10 requests/s. Check `results/payments-*/` for logs and exit status. Thresholds are fewer than 1% failed requests, p95 below 500 ms, more than 99% accepted checks and zero dropped iterations. The CLI uses one forwarded gateway replica, so compare like traffic paths.
 
 Install the monitoring stack and privileged Chaos Mesh components only on the dedicated lab. The Hubble metrics upgrade may interrupt traffic. Wait for rollout completion and at least two scrape intervals before verification.
 
@@ -54,23 +67,15 @@ make smoke
 
 Use the [monitoring guide](docs/monitoring.md) to open Hubble, Grafana and Prometheus. Watch accepted throughput, HTTP errors, latency, restarts and dropped flows. Healthy pods can still be serving failed requests.
 
-## 4. Run one measured experiment
+## 4. Explore other faults
 
-**Hypothesis** — With two ready account replicas, traffic should continue while Kubernetes replaces one killed pod.
+`./bin/entropy experiments` lists all eight faults. The CLI runs `pod-kill` directly. Use the existing manifest runner for Chaos Mesh or Cilium exercises. It has separate cleanup and does not share the CLI lock. Never overlap them.
 
-Check both account replicas are ready, remove competing policies and stop other load generators. In one terminal, keep the gateway forward open.
-
-```sh
-make gateway
-```
-
-In another terminal on the same host, start the experiment. This command injects a real fault in the lab.
+With monitoring verified, two account replicas ready and no competing policies, start `make gateway` in a separate terminal. In another terminal, choose one fault. This example partitions payment and account pods.
 
 ```sh
-make experiment FAULT=pod-kill
+make experiment FAULT=partition
 ```
-
-The runner generates its own traffic at 10 requests per second through port 8081. It measures 30 seconds before injection, 55 seconds after resource creation and 30 seconds after cleanup. The forward reaches one gateway replica. Compare these three windows with one another, since the in-cluster k6 baseline uses a different path.
 
 | FAULT | What to observe |
 |---|---|
