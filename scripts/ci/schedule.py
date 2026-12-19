@@ -54,6 +54,15 @@ free_space "$root"
 
 
 def reserve(state, builders, task, deadline):
+    with (state / "allocation.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return None
+        return select_builder(state, builders, task, deadline)
+
+
+def select_builder(state, builders, task, deadline):
     cursor = state / "cursor"
     last = cursor.read_text().strip() if cursor.exists() else ""
     start = builders.index(last) + 1 if last in builders else 0
