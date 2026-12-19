@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Explicitly adopt the four lab applications. Leave cluster provisioning separate.
 set -euo pipefail
-kind get clusters | grep -Fxq chaos-lab
+clusters=$(kind get clusters)
+grep -Fxq chaos-lab <<<"$clusters"
 k=(kubectl --context kind-chaos-lab)
 "${k[@]}" wait nodes --all --for=condition=Ready --timeout=90s
 "${k[@]}" apply -f k8s/namespace.yaml
