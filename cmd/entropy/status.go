@@ -44,6 +44,32 @@ func runStatus(ctx context.Context, args []string, out, errOut io.Writer) error 
 	if len(args) > 1 || len(args) == 1 && args[0] != "--json" {
 		return usageErrorf("expected only the optional --json flag")
 	}
+	s, err := loadStatus(ctx, errOut)
+	if err != nil {
+		return err
+	}
+	if len(args) == 1 {
+		if err := json.NewEncoder(out).Encode(s); err != nil {
+			return err
+		}
+	} else if err := s.print(out); err != nil {
+		return err
+	}
+	if !s.Healthy {
+		return errors.New("lab readiness checks failed")
+	}
+	return nil
+}
+
+func inspectLab(ctx context.Context) (labStatus, error) {
+	s, err := loadStatus(ctx, io.Discard)
+	if err == nil && !s.Healthy {
+		err = errors.New("lab readiness checks failed")
+	}
+	return s, err
+}
+
+func loadStatus(ctx context.Context, errOut io.Writer) (labStatus, error) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 
@@ -73,7 +99,7 @@ func runStatus(ctx context.Context, args []string, out, errOut io.Writer) error 
 		}
 	}
 	if err := get("nodes", &nodes); err != nil {
-		return err
+		return labStatus{}, err
 	}
 	var deployments struct {
 		Items []struct {
@@ -83,7 +109,7 @@ func runStatus(ctx context.Context, args []string, out, errOut io.Writer) error 
 		}
 	}
 	if err := get("deployments", &deployments, "-n", "lab"); err != nil {
-		return err
+		return labStatus{}, err
 	}
 
 	s := labStatus{Context: statusContext, Namespace: "lab", ExpectedNodes: expectedNodes, Healthy: len(nodes.Items) == expectedNodes, Nodes: []nodeStatus{}}
@@ -111,17 +137,7 @@ func runStatus(ctx context.Context, args []string, out, errOut io.Writer) error 
 		s.Deployments = append(s.Deployments, d)
 		s.Healthy = s.Healthy && d.Desired > 0 && d.Ready >= d.Desired
 	}
-	if len(args) == 1 {
-		if err := json.NewEncoder(out).Encode(s); err != nil {
-			return err
-		}
-	} else if err := s.print(out); err != nil {
-		return err
-	}
-	if !s.Healthy {
-		return errors.New("lab readiness checks failed")
-	}
-	return nil
+	return s, nil
 }
 
 func (s labStatus) print(out io.Writer) error {
