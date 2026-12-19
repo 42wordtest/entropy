@@ -1,0 +1,62 @@
+name: Resilience
+on:
+  pull_request:
+    paths:
+      - .github/workflows/resilience.yml
+      - scripts/ci/resilience.sh
+      - cmd/entropy/run.go
+      - internal/labguard/**
+      - internal/podkill/**
+      - internal/traffic/**
+  workflow_dispatch:
+    inputs:
+      deep:
+        type: boolean
+        description: Include Cilium, Hubble, monitoring and Chaos Mesh readiness
+        default: false
+  schedule:
+    - cron: '27 4 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: resilience-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  replacement:
+    name: Four-node CLI pod replacement
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: stable
+      - name: Install verified lab tools
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://kind.sigs.k8s.io/dl/v0.33.0/kind-linux-amd64 -o kind
+          curl -fsSL --retry 3 https://dl.k8s.io/release/v1.36.4/bin/linux/amd64/kubectl -o kubectl
+          echo 'aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d  kind' | sha256sum -c
+          echo '8b8f088da2dab964f853b38464033b1be15ede2839eca751482357c45abdd05a  kubectl' | sha256sum -c
+          install -D -t "$RUNNER_TEMP/tools" kind kubectl
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+      - name: Exercise one replacement and verify recovery
+        env:
+          DEEP: ${{ inputs.deep || (github.event_name == 'schedule' && vars.ENTROPY_DEEP_RESILIENCE == 'true') }}
+        run: |
+          args=()
+          if [[ $DEEP == true ]]; then args+=(--deep); fi
+          timeout -k 90s 40m bash scripts/ci/resilience.sh "${args[@]}"
+      - name: Preserve experiment evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pod-replacement-${{ github.run_attempt }}
+          path: results/resilience-*/
+          retention-days: 7
+          if-no-files-found: warn
