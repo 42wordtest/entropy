@@ -22,23 +22,63 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: Lint and test
+  quality:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {check: workflows, name: Workflow syntax, tools: actionlint}
+          - {check: shell, name: ShellCheck, tools: shellcheck}
+          - {check: images, name: Dockerfile lint, tools: hadolint}
+          - {check: secrets, name: Secret detection, tools: gitleaks}
+          - {check: kubernetes, name: Kubernetes workload policy, tools: kube-linter}
+          - {check: gitops, name: GitOps promotion, tools: kubectl}
+          - {check: charts, name: Charts and PromQL, tools: "helm promtool"}
+          - {check: experiments, name: Experiment tooling tests}
+          - {check: static, name: Go static analysis, tools: golangci-lint, go: stable}
+          - {check: stable, name: Go stable race tests, go: stable}
+          - {check: coverage, name: Go minimum version and coverage}
+          - {check: cli, name: CLI offline smoke, go: stable}
+          - {check: account, name: Account outage recovery, go: stable}
+          - {check: database, name: Database outage recovery, go: stable}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        if: matrix.go || matrix.check == 'coverage'
         with:
-          go-version: stable
-      - run: go mod tidy -diff
-      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
-      - run: shellcheck scripts/*.sh tests/*.sh
-      - run: python3 -B -m unittest discover -s tests/experiments
-      - run: make check coverage
+          go-version: ${{ matrix.go }}
+          go-version-file: ${{ matrix.check == 'coverage' && 'go.mod' || '' }}
+      - name: Install pinned tools
+        if: matrix.tools
+        env:
+          TOOLS: ${{ matrix.tools }}
+        run: |
+          read -ra tools <<< "$TOOLS"
+          bash scripts/ci/install-tools.sh "${tools[@]}"
+          echo "$HOME/.local/share/entropy-ci/v1/bin" >> "$GITHUB_PATH"
+      - name: Install schema validators
+        if: matrix.check == 'charts'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/validation"
+          "$RUNNER_TEMP/validation/bin/pip" install PyYAML==6.0.3 jsonschema==4.26.0
+          echo "$RUNNER_TEMP/validation/bin" >> "$GITHUB_PATH"
+      - env:
+          CHECK: ${{ matrix.check }}
+          GOTOOLCHAIN: local
+        run: bash scripts/ci/quality.sh "$CHECK"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && matrix.check == 'account'
+        with:
+          name: account-outage
+          path: results/local-account-outage-*/**
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.check == 'coverage'
         with:
           name: coverage
           path: |
@@ -79,7 +119,6 @@ jobs:
           kubectl --context kind-entropy-ci apply -f k8s/namespace.yaml
           kubectl --context kind-entropy-ci apply --dry-run=server --validate=strict -f k8s/
           kubectl --context kind-entropy-ci apply --dry-run=server --validate=strict -f policies/ -f infrastructure/postgres/ -f infrastructure/account-hpa.yaml
-          bash tests/gitops.sh
           kubectl --context kind-entropy-ci apply --dry-run=server --validate=strict -k gitops/lab
       - run: make CLUSTER=entropy-ci deploy
       - run: make CLUSTER=entropy-ci doctor smoke
@@ -141,8 +180,17 @@ jobs:
       - run: go test -race -v ./services/ledger-service
         env:
           TEST_DATABASE_URL: postgres://postgres:disposable@127.0.0.1:5432/postgres?sslmode=disable
-      - name: Stop and recover an isolated database under the payment stack
-        run: python3 tests/database/outage.py
+
+  check:
+    name: Lint and test
+    needs: [quality, integration, postgres, security]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: jq -e 'length == 4 and all(. == "success")' <<< "$RESULTS"
 
   publish:
     name: Publish tested images
