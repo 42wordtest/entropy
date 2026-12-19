@@ -40,7 +40,7 @@ func kubectl(ctx context.Context, body []byte, args ...string) ([]byte, error) {
 	return data, nil
 }
 
-var notReady = errors.New("expected exactly two ready account-service pods")
+var errNotReady = errors.New("expected exactly two ready account-service pods")
 var accountName = regexp.MustCompile(`^account-service-[a-z0-9]+-[a-z0-9]+$`)
 
 func Inspect(ctx context.Context) (Snapshot, error) {
@@ -75,12 +75,12 @@ func inspect(data []byte) (Snapshot, error) {
 	}
 	var s Snapshot
 	if len(list.Items) != 2 {
-		return s, notReady
+		return s, errNotReady
 	}
 	for i, item := range list.Items {
 		m := item.Metadata
 		if m.DeletionTimestamp != nil || item.Status.Phase != "Running" {
-			return Snapshot{}, notReady
+			return Snapshot{}, errNotReady
 		}
 		ready := false
 		for _, c := range item.Status.Conditions {
@@ -89,7 +89,7 @@ func inspect(data []byte) (Snapshot, error) {
 			}
 		}
 		if !ready {
-			return Snapshot{}, notReady
+			return Snapshot{}, errNotReady
 		}
 		if m.Namespace != "lab" || m.Labels["app"] != "account-service" || !accountName.MatchString(m.Name) || m.UID == "" || item.Spec.NodeName == "" {
 			return Snapshot{}, errors.New("unexpected account pod identity")
@@ -148,7 +148,7 @@ func Wait(ctx context.Context, before Snapshot, victim string) (Snapshot, error)
 			if current.Pods[0].UID != victim && current.Pods[1].UID != victim {
 				return current, nil
 			}
-		} else if !errors.Is(err, notReady) {
+		} else if !errors.Is(err, errNotReady) {
 			return Snapshot{}, err
 		}
 		select {
