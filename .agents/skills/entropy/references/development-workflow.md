@@ -19,5 +19,5 @@ Build with `make cli` to stamp the checkout revision. Keep lab identity checks, 
 - Go module tidiness, formatting, verification, vet, build, race tests, coverage, actionlint, ShellCheck, Python measurement tests and govulncheck.
 - Disposable single-node Kind entropy-ci with strict server validation, GitOps rendering tests, deploy, doctor, smoke and 15 s k6. Trivy scans secrets and images and generates CycloneDX reports. Inspect diagnostics on failure.
 - PostgreSQL concurrent replay and isolated outage recovery. Manual resilience input adds account pod replacement. Only explicit main publication pushes tested amd64 images to GHCR.
-- [Nova](../../../../docs/nova-ci.md) verifies scheduling on hosted PR runners. Real batches need the main-only nova-ci environment and a live CI key. Keep automatic billing opt-in. Test with `python3 -B -m unittest discover -s tests/ci`.
+- [Nova](../../../../.github/workflows/nova.yml) verifies scheduling on hosted PR runners. Real batches need the main-only nova-ci environment and a live CI key. Keep automatic billing opt-in. Test with `python3 -B -m unittest discover -s tests/ci`.
 - Keep untrusted PR code off personal runners. Use separate disposable infrastructure for full networking tests. Distinguish skipped optional jobs from passing checks.
