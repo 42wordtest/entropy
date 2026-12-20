@@ -3,7 +3,8 @@ set -euo pipefail
 context=kind-chaos-lab
 k=(kubectl --context "$context")
 h=(helm --kube-context "$context")
-kind get clusters | grep -Fxq chaos-lab
+clusters=$(kind get clusters)
+grep -Fxq chaos-lab <<<"$clusters"
 "${k[@]}" wait --for=condition=Ready nodes --all --timeout=90s
 case ${1:-} in
   monitoring)

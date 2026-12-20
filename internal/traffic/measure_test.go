@@ -26,7 +26,7 @@ func TestMeasure(t *testing.T) {
 		seen[trace] = true
 		switch len(seen) {
 		case 1:
-			http.Redirect(w, r, "/other", 307)
+			http.Redirect(w, r, "/other", http.StatusTemporaryRedirect)
 		case 2:
 			w.Write([]byte("{}"))
 		default:
