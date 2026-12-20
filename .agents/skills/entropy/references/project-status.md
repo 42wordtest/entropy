@@ -1,6 +1,6 @@
-# Evidence through 2026-12-19 UTC
+# Evidence through 2026-12-20 UTC
 
-[Entropy](https://github.com/42wordtest/entropy) main at `ba77a5b` passed [CI](https://github.com/42wordtest/entropy/actions/runs/50415534116). GitHub showed no open issues and three pending Dependabot Go builder updates (#21–23). Refresh before planning.
+[Entropy](https://github.com/42wordtest/entropy) main at `0446095` passed [CI](https://github.com/42wordtest/entropy/actions/runs/50697539854). GitHub showed no open issues and three pending Dependabot Go builder updates (#21–23). Refresh before planning.
 
 ## Implemented on main
 
@@ -27,7 +27,7 @@
 
 ## CI work at handoff
 
-Track [four-node verification](https://github.com/42wordtest/entropy/pull/38) and [expanded hosted checks](https://github.com/42wordtest/entropy/pull/39) separately. Verify merge and current checks before assuming either is active. The maintainer verified tools and Docker on a template fork. Nova 1.0.29 ran four test jobs over two local SSH aliases with simulated low load. Actual high load blocked scheduling. Live GitHub-to-Boat operation and automatic dispatch remain unverified.
+Merged [four-node verification](https://github.com/42wordtest/entropy/pull/38), [expanded hosted checks](https://github.com/42wordtest/entropy/pull/39) and [Nova scheduling](https://github.com/42wordtest/entropy/pull/40). The [manual Boat run](https://github.com/42wordtest/entropy/actions/runs/50697653456/job/156439106273) passed the coordinator tests and login step, then failed before workload dispatch. Cleanup masked the original error. A live run must still verify provisioning, SSH, scheduling and teardown. Keep automatic dispatch opt-in.
 
 ## Deployment and verification scope
 
