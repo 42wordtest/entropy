@@ -13,13 +13,33 @@ import tempfile
 from schedule import TASKS
 
 
+def failure_detail(result):
+    for stream in (result.stdout, result.stderr):
+        for line in reversed(stream.splitlines()):
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(event, dict) or event.get("event") != "error":
+                continue
+            code = event.get("code")
+            status = event.get("status")
+            fields = []
+            if isinstance(code, str) and re.fullmatch(r"[a-z][a-z0-9_]{0,62}", code):
+                fields.append(code)
+            if isinstance(status, int) and 400 <= status <= 599:
+                fields.append(f"HTTP {status}")
+            if fields:
+                return ", ".join(fields)
+    return "no structured error code"
+
+
 def boat(*args):
     result = subprocess.run(
         ["boat", "--no-update", "--json", *args],
         capture_output=True, text=True, timeout=180)
     if result.returncode:
-        raise RuntimeError(f"boat {args[0]} failed (exit {result.returncode}). "
-                           "Check Boat authentication, capacity and template retention.")
+        raise RuntimeError(f"boat {args[0]} failed (exit {result.returncode}, {failure_detail(result)})")
     lines = result.stdout.strip().splitlines()
     if not lines:
         raise RuntimeError(f"empty Boat response to {args[0]}")
@@ -100,10 +120,14 @@ def batch(template, count, tasks):
         raise ValueError("resilience.sh is missing in this revision")
     if subprocess.check_output(["git", "status", "--porcelain"]).strip():
         raise ValueError("use a clean checkout before syncing code to builders")
+    if boat("info", template).get("sandbox", {}).get("id") != template:
+        raise RuntimeError("Boat returned an unexpected template ID")
+    print("Boat template accessible", flush=True)
     label = "entropy-ci=" + secrets.token_hex(16)
     print(f"Temporary pool {label}", flush=True)
     with tempfile.TemporaryDirectory() as tmp:
         aliases = []
+        completed = False
         try:
             for i in range(min(count, len(tasks))):
                 sandbox = fork(template, label)
@@ -111,10 +135,17 @@ def batch(template, count, tasks):
                 configure_host(Path(tmp), alias, sandbox)
                 aliases.append(alias)
             dispatch(Path(tmp), aliases, tasks)
+            completed = True
         finally:
-            result = boat("delete", "--yes", "--label", label)
-            if result.get("failures"):
-                raise RuntimeError(f"Boat cleanup failed for {label}")
+            try:
+                result = boat("delete", "--yes", "--label", label)
+                if result.get("failures"):
+                    raise RuntimeError("Boat reported sandbox deletion failures")
+            except Exception as error:
+                message = f"Check cleanup for {label}: {error}"
+                if completed:
+                    raise RuntimeError(message) from error
+                print(message, file=sys.stderr)
 
 
 def main():

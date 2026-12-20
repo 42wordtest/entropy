@@ -1,4 +1,6 @@
+import io
 import os
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
@@ -16,11 +18,13 @@ class BoatTests(unittest.TestCase):
             setattr(self, name.split(".")[-1], mock.start())
             self.addCleanup(mock.stop)
         self.check_output.return_value = b""
+        self.template = {"sandbox": {"id": "bx_base"}}
 
     def test_pool(self):
-        self.boat.side_effect = [{"event": "ready", "id": "bx_" + i} for i in "12"] + [{}]
+        self.boat.side_effect = [self.template] + [{"event": "ready", "id": "bx_" + i} for i in "12"] + [{}]
         pool.batch("bx_base", 3, ["check", "charts"])
-        first, second, cleanup = self.boat.call_args_list
+        info, first, second, cleanup = self.boat.call_args_list
+        self.assertEqual(info.args, ("info", "bx_base"))
         label = first.args[-1]
         self.assertEqual(first.args, ("fork", "bx_base", "--no-env", "--no-snapshots",
                                       "--wait", "--ttl", "3600", "--label", label))
@@ -31,7 +35,7 @@ class BoatTests(unittest.TestCase):
         self.assertFalse(root.exists())
 
     def test_partial_setup_still_cleans_up(self):
-        self.boat.side_effect = [{"event": "ready", "id": "bx_1"}, RuntimeError("quota"), {}]
+        self.boat.side_effect = [self.template, {"event": "ready", "id": "bx_1"}, RuntimeError("quota"), {}]
         with self.assertRaisesRegex(RuntimeError, "quota"):
             pool.batch("bx_base", 2, ["check", "coverage"])
         self.assertEqual(self.boat.call_args.args[0], "delete")
@@ -39,7 +43,7 @@ class BoatTests(unittest.TestCase):
 
     def test_reject_template_and_unready(self):
         for event, box in [("ready", "bx_base"), ("creating", "bx_2"), ("ready", "-v")]:
-            self.boat.side_effect = [{"event": event, "id": box}, {}]
+            self.boat.side_effect = [self.template, {"event": event, "id": box}, {}]
             with self.assertRaises(RuntimeError):
                 pool.batch("bx_base", 1, ["check"])
         self.configure_host.assert_not_called()
@@ -50,12 +54,47 @@ class BoatTests(unittest.TestCase):
             pool.batch("bx_base", 1, ["check"])
         self.boat.assert_not_called()
 
+    def test_inaccessible_template_does_not_create_or_delete(self):
+        self.boat.side_effect = RuntimeError("forbidden")
+        with self.assertRaisesRegex(RuntimeError, "forbidden"):
+            pool.batch("bx_base", 2, ["check", "charts"])
+        self.boat.assert_called_once_with("info", "bx_base")
+
+    def test_cleanup_does_not_mask_fork_failure(self):
+        self.boat.side_effect = [self.template, RuntimeError("fork rejected"), RuntimeError("delete rejected")]
+        with patch("sys.stderr", new_callable=io.StringIO) as stderr:
+            with self.assertRaisesRegex(RuntimeError, "fork rejected"):
+                pool.batch("bx_base", 1, ["check"])
+        self.assertIn("delete rejected", stderr.getvalue())
+        self.dispatch.assert_not_called()
+
+    def test_cleanup_fails_after_success(self):
+        self.boat.side_effect = [self.template, {"event": "ready", "id": "bx_1"}, {"failures": ["bx_1"]}]
+        with self.assertRaisesRegex(RuntimeError, "sandbox deletion failures"):
+            pool.batch("bx_base", 1, ["check"])
+        self.dispatch.assert_called_once()
+
     def test_isolated_home(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, BOAT_API_KEY="test"):
             env = pool.environment(Path(tmp))
             self.assertNotIn("BOAT_API_KEY", env)
             self.assertEqual(env["HOME"], tmp)
             self.assertTrue(os.access(Path(tmp) / "ssh", os.X_OK))
+
+
+class ErrorTests(unittest.TestCase):
+    @patch("boat_pool.subprocess.run")
+    def test_only_structured_error_fields_are_logged(self, run):
+        event = '{"event":"error","status":403,"code":"insufficient_scope","error":"private"}'
+        for stdout, stderr in [('{"event":"created"}\n' + event, ""), ("", event)]:
+            run.return_value = subprocess.CompletedProcess([], 1, stdout, stderr)
+            with self.assertRaises(RuntimeError) as failure:
+                pool.boat("fork", "private")
+            self.assertEqual(str(failure.exception), "boat fork failed (exit 1, insufficient_scope, HTTP 403)")
+
+    def test_no_raw_output(self):
+        result = subprocess.CompletedProcess([], 1, 'private\n{"event":"error","code":"::private"}', 'private')
+        self.assertEqual(pool.failure_detail(result), "no structured error code")
 
 
 class HostTests(unittest.TestCase):
