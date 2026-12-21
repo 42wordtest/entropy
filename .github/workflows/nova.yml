@@ -41,17 +41,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: bash scripts/ci/coordinator.sh
-      - name: Authenticate coordinator
-        env:
-          BOAT_API_KEY: ${{ secrets.BOAT_API_KEY }}
-        run: |
-          : "${BOAT_API_KEY:?Set BOAT_API_KEY in nova-ci}"
-          printf '%s' "$BOAT_API_KEY" | boat --no-update login --key-stdin --json >/dev/null
       - name: Distribute checks across two temporary builders
         env:
+          BOAT_API_KEY: ${{ secrets.BOAT_API_KEY }}
           TEMPLATE: ${{ vars.BOAT_TEMPLATE_ID }}
           RESILIENCE: ${{ inputs.resilience }}
         run: |
+          : "${BOAT_API_KEY:?Set BOAT_API_KEY in nova-ci}"
           tasks=(check charts coverage database outage)
           if [[ $RESILIENCE == true ]]; then tasks=(resilience "${tasks[@]}"); fi
           python3 -B scripts/ci/boat_pool.py --template "${TEMPLATE:?Set BOAT_TEMPLATE_ID in nova-ci}" --count 2 -- "${tasks[@]}"
