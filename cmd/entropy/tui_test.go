@@ -49,6 +49,8 @@ read -r config < "$KUBECONFIG"
 [ -s "$K9S_CONFIG_DIR/config.yaml" ]
 [ -s "$K9S_CONFIG_DIR/skins/entropy.yaml" ]
 [ -s "$K9S_CONFIG_DIR/views.yaml" ]
+[ -s "$K9S_CONFIG_DIR/plugins.yaml" ]
+[ -x "$ENTROPY_CLI" ]
 flags="--kubeconfig $KUBECONFIG --context kind-chaos-lab -n lab -c pod"
 if [ "$MODE" = readonly ]; then flags="$flags --readonly"; fi
 [ "$*" = "$flags" ]
