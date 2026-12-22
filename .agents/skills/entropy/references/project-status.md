@@ -1,6 +1,6 @@
-# Evidence through 2026-12-21 UTC
+# Evidence through 2026-12-22 UTC
 
-[Entropy](https://github.com/42wordtest/entropy) main at `0446095` passed [CI](https://github.com/42wordtest/entropy/actions/runs/50697539854). GitHub showed no open issues and three pending Dependabot Go builder updates (#21–23). Refresh before planning.
+[Entropy](https://github.com/42wordtest/entropy) main at `652243f` passed [CI](https://github.com/42wordtest/entropy/actions/runs/50700245285). GitHub showed no open issues and three pending Dependabot Go builder updates (#21–23). Refresh before planning.
 
 ## Implemented on main
 
@@ -27,7 +27,7 @@
 
 ## CI work at handoff
 
-Merged [four-node verification](https://github.com/42wordtest/entropy/pull/38), [expanded hosted checks](https://github.com/42wordtest/entropy/pull/39) and [Nova scheduling](https://github.com/42wordtest/entropy/pull/40). The [manual Boat run](https://github.com/42wordtest/entropy/actions/runs/50697653456/job/156439106273) passed the coordinator tests and login step, then failed before workload dispatch. Cleanup masked the original error. [#41](https://github.com/42wordtest/entropy/pull/41) exposed [HTTP 401 on template lookup](https://github.com/42wordtest/entropy/actions/runs/50699289010/job/156444270060) at `2581a71`. With Boat CLI 1.0.161 and a local test endpoint, the step following login sent no authorization header. Scope `BOAT_API_KEY` to the main-only pool step and keep it out of the Nova subprocess environment. A live run must still verify provisioning, SSH, scheduling and teardown. Keep automatic dispatch opt-in.
+Merged [four-node verification](https://github.com/42wordtest/entropy/pull/38), [expanded hosted checks](https://github.com/42wordtest/entropy/pull/39) and [Nova scheduling](https://github.com/42wordtest/entropy/pull/40). [#41](https://github.com/42wordtest/entropy/pull/41) exposed a 401 during Boat template lookup. [#42](https://github.com/42wordtest/entropy/pull/42) scoped authentication to the pool step. The [manual live Nova run](https://github.com/42wordtest/entropy/actions/runs/50700251634) passed on main. Keep automatic dispatch opt-in.
 
 ## Deployment and verification scope
 
