@@ -85,3 +85,13 @@ experiment:
 .PHONY: cli
 cli:
 	go build -ldflags "-X main.buildRevision=$$(git rev-parse --verify HEAD 2>/dev/null)" -o ./bin/entropy ./cmd/entropy
+
+.PHONY: install-k9s k9s k9s-readonly
+install-k9s:
+	bash scripts/install-k9s.sh
+
+k9s: cli
+	./bin/entropy tui
+
+k9s-readonly: cli
+	./bin/entropy tui --readonly

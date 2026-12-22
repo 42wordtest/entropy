@@ -29,6 +29,23 @@ make cilium
 
 This installs Cilium when absent using the [lab values](infrastructure/cilium/values.yaml). If the Cilium DaemonSet exists, the command waits for readiness without upgrading it. It refuses a missing cluster or detected Kindnet. Skip this step after a successful `make cluster-up`.
 
+### Watch pods and logs with K9s
+
+On the lab host, open a second terminal after deployment. If the lab runs on a VM, SSH into that VM first.
+
+```sh
+make install-k9s
+make k9s-readonly
+```
+
+The optional installer verifies the SHA-256 digest and installs [K9s](https://github.com/derailed/k9s) v0.60.0 to `~/.local/bin/k9s` on Linux or macOS (amd64 and arm64). Skip installation if K9s is already on your PATH. The launcher checks PATH first.
+
+K9s opens the `lab` pods on `kind-chaos-lab`. Select a pod and press `l` for logs, `p` for previous logs or `d` to describe it. Press Esc to return. Use `:deploy` to check replicas and images, `:events` for events, `?` for help and `:q` to quit.
+
+**For manual changes**, run `make k9s`. Ctrl+D opens the delete prompt for the selected resource. Manual changes bypass Entropy's experiment lock and measurements. Avoid them during experiments. Deleting a pod managed by a Deployment normally triggers a replacement and can lose in-memory data.
+
+Both targets build the CLI and run `./bin/entropy tui` with or without `--readonly`. Each session gets temporary settings and admin credentials from `kind get kubeconfig --name chaos-lab`. Read-only mode limits K9s controls. The credentials still grant cluster-wide access and you can switch namespaces. Session files are removed on exit.
+
 ## 2. Run the first experiment with the CLI
 
 **Hypothesis** — With two ready account replicas, traffic should continue while Kubernetes replaces one pod. Run the CLI from the lab host. Stop other load generators and experiments first.

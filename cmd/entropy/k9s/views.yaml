@@ -1,0 +1,22 @@
+views:
+  v1/pods@lab:
+    columns:
+      - NAME
+      - READY
+      - STATUS
+      - RESTARTS
+      - AGE
+      - NODE
+      - LAST RESTART|W
+      - IP|W
+      - CPU|W
+      - MEM|W
+      - APP:.metadata.labels.app|W
+  apps/v1/deployments@lab:
+    columns:
+      - NAME
+      - READY
+      - AVAILABLE
+      - UP-TO-DATE
+      - AGE
+      - IMAGE:.spec.template.spec.containers[0].image

@@ -7,6 +7,8 @@ Use the [Makefile](../../../../Makefile) from the repository root on the Docker 
 3. For observability run `make monitoring` (kube-prometheus-stack 96.4.0), then `make hubble-metrics` after operator readiness. This reuses Cilium values and may interrupt traffic. For authorized chaos work install privileged Chaos Mesh 2.8.10 via `make chaos` (containerd socket inside Kind). Wait two scrape intervals, then run `make verify-monitoring`. See [verification](../../../../docs/monitoring.md).
 4. For local access run `make gateway` for port 8081. Substitute namespace, service and ports below. On a remote VM tunnel the same loopback ports to the workstation. Keep dashboard credentials local and use short-lived namespace-scoped Chaos access.
 
+For interactive inspection on the lab host use [K9s](../../../../README.md#watch-pods-and-logs-with-k9s). Install once with `make install-k9s` if needed. Prefer `make k9s-readonly` during experiments. The [launcher](../../../../cmd/entropy/tui.go) gets a temporary admin kubeconfig directly from Kind. Read-only mode limits the UI only. Use `make k9s` for authorized manual changes outside measured runs. No personal K9s plugins or preferences are required.
+
 | Namespace | Service | Local to Service |
 |---|---|---|
 | lab | ledger-service | 8082:8080 |
