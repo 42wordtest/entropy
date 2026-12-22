@@ -1,0 +1,78 @@
+k9s:
+  body:
+    fgColor: &text "#e2edf6"
+    bgColor: &ink "#0d1620"
+    logoColor: &teal "#42e3cb"
+  prompt:
+    fgColor: *text
+    bgColor: *ink
+    suggestColor: &blue "#84c5ff"
+  info:
+    fgColor: *teal
+    sectionColor: *text
+  help:
+    fgColor: *text
+    bgColor: *ink
+    sectionColor: *blue
+    keyColor: *teal
+    numKeyColor: &amber "#ffca70"
+  dialog:
+    fgColor: *text
+    bgColor: &panel "#203445"
+    buttonFgColor: *ink
+    buttonBgColor: *blue
+    buttonFocusFgColor: *ink
+    buttonFocusBgColor: *amber
+    labelFgColor: *teal
+    fieldFgColor: *text
+  frame:
+    title:
+      fgColor: *text
+      bgColor: *panel
+      highlightColor: *amber
+      counterColor: *teal
+      filterColor: *blue
+    border:
+      fgColor: "#64849a"
+      focusColor: *teal
+    menu:
+      fgColor: *text
+      keyColor: *teal
+      numKeyColor: *amber
+    crumbs:
+      fgColor: *ink
+      bgColor: *blue
+      activeColor: *teal
+    status:
+      newColor: *blue
+      modifyColor: *amber
+      addColor: &green "#83e6a3"
+      pendingColor: *amber
+      errorColor: &coral "#ff807d"
+      highlightColor: *teal
+      killColor: *coral
+      completedColor: &muted "#9dafc0"
+  views:
+    table:
+      fgColor: *text
+      bgColor: *ink
+      cursorFgColor: *ink
+      cursorBgColor: *teal
+      markColor: *amber
+      header:
+        fgColor: *blue
+        bgColor: *panel
+        sorterColor: *amber
+        selectedSortColumnColor: *text
+    yaml:
+      keyColor: *teal
+      colonColor: *muted
+      valueColor: *text
+    logs:
+      fgColor: *text
+      bgColor: *ink
+      indicator:
+        fgColor: *text
+        bgColor: *panel
+        toggleOnColor: *green
+        toggleOffColor: *muted
