@@ -47,7 +47,7 @@ func runTUI(ctx context.Context, args []string, out, errOut io.Writer) error {
 		return fmt.Errorf("get Kind chaos-lab kubeconfig (check kind get clusters): %w", err)
 	}
 	if len(config) == 0 {
-		return fmt.Errorf("Kind returned an empty chaos-lab kubeconfig")
+		return fmt.Errorf("empty kubeconfig returned by Kind for chaos-lab")
 	}
 	dir, err := os.MkdirTemp("", "entropy-tui-*")
 	if err != nil {
