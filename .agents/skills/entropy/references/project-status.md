@@ -1,6 +1,6 @@
 # Evidence through 2026-12-22 UTC
 
-[Entropy](https://github.com/42wordtest/entropy) main at `652243f` passed [CI](https://github.com/42wordtest/entropy/actions/runs/50700245285). GitHub showed no open issues and three pending Dependabot Go builder updates (#21–23). Refresh before planning.
+[Entropy](https://github.com/42wordtest/entropy) main at `d339048` passed [CI](https://github.com/42wordtest/entropy/actions/runs/51195984351). GitHub showed no open issues and three pending Dependabot Go builder updates (#21–23). Refresh before planning.
 
 ## Implemented on main
 
@@ -14,6 +14,7 @@
 - [#20](https://github.com/42wordtest/entropy/pull/20) added monitoring verification, measured experiments, database outage testing and optional Argo CD releases.
 - #24 updated the payment-service builder image. #25 added the repository-local Entropy skill.
 - #26–29 added the Entropy CLI, read-only status, offline experiment catalog and saved measurement reports.
+- [#43](https://github.com/42wordtest/entropy/pull/43) added the optional K9s installer, isolated CLI sessions and lab views.
 
 ## Merged lab changes
 
