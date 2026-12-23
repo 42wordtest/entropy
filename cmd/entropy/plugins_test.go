@@ -32,6 +32,9 @@ func TestPlugins(t *testing.T) {
 		if !readonly {
 			want["F5"] = "baseline"
 			want["F6"] = "run pod-kill"
+			want["F7"] = "run network-delay"
+			want["F8"] = "run packet-loss"
+			want["F9"] = "run cpu-stress"
 		}
 		if len(config.Plugins) != len(want) {
 			t.Fatalf("readonly=%v: %s", readonly, data)
@@ -40,8 +43,8 @@ func TestPlugins(t *testing.T) {
 		t.Setenv("ENTROPY_CLI", filepath.Join(dir, "entropy"))
 		for key, action := range want {
 			p := config.Plugins["entropy-"+key]
-			live := key == "F5" || key == "F6"
-			if p.Shortcut != key || p.Dangerous != live || p.Confirm != live {
+			live := !slices.Contains([]string{"F2", "F3", "F4"}, key)
+			if p.Shortcut != key || p.Description == "" || p.Dangerous != live || p.Confirm != live {
 				t.Fatalf("invalid plugin %+v", p)
 			}
 			if len(p.Args) < 3 || !slices.Equal(p.Scopes, []string{"pods", "deployments"}) || !slices.Equal(p.Args[1:3], []string{"$CONTEXT", "$NAMESPACE"}) {

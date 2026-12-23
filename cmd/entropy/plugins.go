@@ -33,6 +33,9 @@ func writePlugins(dir string, readonly bool) error {
 	add("F4", "Run history", false, "history")
 	add("F5", "Send lab traffic for 30s", true, "baseline")
 	add("F6", "Delete one runner-selected lab account pod", true, "run", "pod-kill")
+	add("F7", "Delay all account pods' outbound traffic by 2s", true, "run", "network-delay")
+	add("F8", "Drop 20% of outbound packets on all account pods", true, "run", "packet-loss")
+	add("F9", "Stress one account pod with 2 CPU workers at 100%", true, "run", "cpu-stress")
 	data, err := json.Marshal(map[string]any{"plugins": plugins})
 	if err != nil {
 		return err
