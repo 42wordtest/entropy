@@ -46,6 +46,22 @@ K9s opens the `lab` pods on `kind-chaos-lab`. Select a pod and press `l` for log
 
 Both targets build the CLI and run `./bin/entropy tui` with or without `--readonly`. Each session gets temporary settings and admin credentials from `kind get kubeconfig --name chaos-lab`. Read-only mode limits K9s controls. The credentials still grant cluster-wide access and you can switch namespaces. Session files are removed on exit.
 
+### Run experiments from K9s
+
+Highlight any `lab` row in the pods or deployments view. Press `?` for shortcuts. On a Mac you may need to hold Fn.
+
+| Key | Action | Available in read-only mode |
+|---|---|---|
+| F2 | Check lab readiness and conflicts | Yes |
+| F3 | Preview the pod replacement plan | Yes |
+| F4 | List local runs and verdicts | Yes |
+| F5 | Send 30 seconds of baseline traffic | No |
+| F6 | Measure traffic while replacing one account pod | No |
+
+F5 and F6 require confirmation. **F6 deletes one account-service pod chosen by the runner.** The highlighted row only identifies the namespace. Stop other traffic and experiments first. The [CLI safeguards and verdicts](docs/cli-run.md) apply.
+
+Watch progress and recovery in the terminal, then press Enter to return to K9s. To follow pods and logs during the run, open `make k9s-readonly` in another terminal. Results stay in `results/` under the directory you launched from.
+
 ## 2. Run the first experiment with the CLI
 
 **Hypothesis** — With two ready account replicas, traffic should continue while Kubernetes replaces one pod. Run the CLI from the lab host. Stop other load generators and experiments first.

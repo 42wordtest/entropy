@@ -57,6 +57,14 @@ func runTUI(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if err := os.CopyFS(dir, tuiFiles); err != nil {
 		return err
 	}
+	cli, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	pluginDir := filepath.Join(dir, "k9s")
+	if err := writePlugins(pluginDir, len(args) > 0); err != nil {
+		return err
+	}
 	kube := filepath.Join(dir, "kubeconfig")
 	if err := os.WriteFile(kube, config, 0600); err != nil {
 		return err
@@ -69,6 +77,6 @@ func runTUI(ctx context.Context, args []string, out, errOut io.Writer) error {
 			cmd.Env = append(cmd.Env, v)
 		}
 	}
-	cmd.Env = append(cmd.Env, "HOME="+dir, "KUBECONFIG="+kube, "K9S_CONFIG_DIR="+filepath.Join(dir, "k9s"))
+	cmd.Env = append(cmd.Env, "HOME="+dir, "KUBECONFIG="+kube, "K9S_CONFIG_DIR="+pluginDir, "ENTROPY_CLI="+cli)
 	return cmd.Run()
 }
