@@ -25,6 +25,8 @@ When ready to inject a real fault, choose a single manifest name from `experimen
 make experiment FAULT=network-delay
 ```
 
+The manifest runner shares the `lab/entropy-run` ConfigMap lock with CLI measurements and cluster deletion. It acquires the lock before the baseline, checks ownership before injection and releases by UID after recovery. If removal fails, the lock stays in place. Inspect the experiment resource, confirm that the owner has stopped and verify cleanup before following the [lock recovery instructions](cli-run.md#interruption).
+
 The Make target enables measurement and sends 10 requests/second with up to 32 simultaneous requests. It stops before fault creation on an unhealthy 30-second baseline. It measures 55 seconds after resource creation, collects status and events, removes the resource and measures a 30-second recovery window. The status captures the request to inject a fault. Verify effective injection using controller conditions, Hubble and the dashboard. In particular a pod replacement can complete near the start of the middle window. If interrupted, verify removal and manually delete the specific experiment if necessary.
 
 Use the dashboard over the recorded UTC range to compare ready replicas, CPU throttling, restarts and memory. Inspect pod events and termination reasons before reporting OOMs. A Service port-forward uses a single gateway replica. Recovery in the report is measured from the first scheduled request of the final window to the first success of a final uninterrupted streak of at least five successful completions. It excludes time spent cleaning up. Measure Kubernetes replacement time separately using pod timestamps.
