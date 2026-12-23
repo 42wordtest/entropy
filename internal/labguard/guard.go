@@ -141,3 +141,15 @@ func Acquire(ctx context.Context, id string) (func(context.Context) error, error
 	}
 	return release, nil
 }
+
+func EnsureNamespace(ctx context.Context) error {
+	if err := identity(ctx); err != nil {
+		return err
+	}
+	ns, err := command(ctx, nil, "kubectl", "get", "namespace", "lab", "--ignore-not-found", "-o", "name")
+	if err != nil || ns != "" {
+		return err
+	}
+	_, err = command(ctx, nil, "kubectl", "create", "namespace", "lab")
+	return err
+}

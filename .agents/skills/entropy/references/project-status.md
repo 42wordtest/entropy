@@ -1,6 +1,6 @@
-# Evidence through 2026-12-22 UTC
+# Evidence through 2026-12-23 UTC
 
-[Entropy](https://github.com/42wordtest/entropy) main at `d339048` passed [CI](https://github.com/42wordtest/entropy/actions/runs/51195984351). GitHub showed no open issues and three pending Dependabot Go builder updates (#21–23). Refresh before planning.
+[Entropy](https://github.com/42wordtest/entropy) main at `629f635` passed [CI](https://github.com/42wordtest/entropy/actions/runs/51238243021) and [Nova](https://github.com/42wordtest/entropy/actions/runs/51238243010). Dependabot updates #21–23 merged. GitHub showed no open issues. Refresh before planning.
 
 ## Implemented on main
 
@@ -15,6 +15,7 @@
 - #24 updated the payment-service builder image. #25 added the repository-local Entropy skill.
 - #26–29 added the Entropy CLI, read-only status, offline experiment catalog and saved measurement reports.
 - [#43](https://github.com/42wordtest/entropy/pull/43) added the optional K9s installer, isolated CLI sessions and lab views.
+- [#44](https://github.com/42wordtest/entropy/pull/44) added K9s experiment shortcuts. A disposable four-node Kindnet run with cached service images accepted 1,150/1,150 requests and verified replacement after 8.992 seconds. A separate interrupted baseline released its lock.
 
 ## Merged lab changes
 

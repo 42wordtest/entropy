@@ -19,6 +19,17 @@ make smoke
 
 `make doctor` checks the Docker containers and Kubernetes API. `make deploy` builds the four images, loads them into Kind and waits for seven replicas in the `lab` namespace. `make smoke` sends synthetic requests and checks responses, logs and metrics using local ports 18081 and 18082.
 
+### Manage the lab
+
+| Make target | CLI equivalent | Effect |
+|---|---|---|
+| `make cluster-up` | `./bin/entropy cluster up` | Create Kind if absent and set up Cilium |
+| `make cluster-status` | `./bin/entropy cluster status` | Check readiness and show node and lab pod CPU and memory when the Metrics API is available |
+| `make cluster-down` | `./bin/entropy cluster down` | Permanently delete the entire cluster |
+| `make cluster-reset` | `./bin/entropy cluster reset` | Delete the cluster, recreate Kind and Cilium, then redeploy the four services |
+
+Use `make cli` before invoking the CLI directly. Run from the repository root. For down and reset, read the [cleanup instructions](#cleanup) first.
+
 ### Cilium on an existing cluster
 
 If the dedicated cluster already exists with the default CNI disabled, run just the networking step.
@@ -102,7 +113,7 @@ Use the [monitoring guide](docs/monitoring.md) to open Hubble, Grafana and Prome
 
 ## 4. Explore other faults
 
-`./bin/entropy experiments` lists all eight faults. The CLI runs `pod-kill` directly. Use the existing manifest runner for Chaos Mesh or Cilium exercises. It has separate cleanup and does not share the CLI lock. Never overlap them.
+`./bin/entropy experiments` lists all eight faults. The CLI runs `pod-kill` directly. Use the existing manifest runner for Chaos Mesh or Cilium exercises. Both runners hold the same experiment lock through recovery. Stop external traffic and manual changes before starting either one.
 
 With monitoring verified, two account replicas ready and no competing policies, start `make gateway` in a separate terminal. In another terminal, choose one fault. This example partitions payment and account pods.
 
@@ -141,10 +152,14 @@ Keep `before.json`, `during.json` and `after.json` together. Recovery is measure
 | `make postgres` | Switch the lab to [persistent storage](docs/database.md) after pausing traffic. This discards in-memory entries |
 | `make gitops` | Opt into [Argo CD delivery](docs/gitops.md) |
 
-Build the optional CLI with `go build -o ./bin/entropy ./cmd/entropy`. Use `./bin/entropy --help` to explore [lab status](docs/cli-status.md), the [fault catalog](docs/cli-experiments.md) and [saved reports](docs/cli-report.md).
+Build the optional CLI with `make cli`. Use `./bin/entropy --help` to explore [lab status](docs/cli-status.md), the [fault catalog](docs/cli-experiments.md) and [saved reports](docs/cli-report.md).
 
 When changing service code, bump the corresponding image tags in `k8s/` before deploying. Pause traffic for ledger updates. Replacing the default ledger loses its in-memory data. Restore two fixed account replicas before repeating baseline checks.
 
 ## Cleanup
 
-Stop port-forwards with Ctrl-C. To permanently discard the dedicated cluster and its data, run `kind delete cluster --name chaos-lab` after checking the target and backing up anything you need. Stop the VM separately.
+**Down and reset permanently delete all namespaces and cluster data.** Back up anything you need, close K9s, stop port-forwards and external workloads, and verify the Docker host. Check the four displayed container IDs before typing `down chaos-lab` or `reset chaos-lab` at the matching prompt. Any other answer cancels.
+
+These commands require a local Docker socket, a reachable four-node Kind lab and a matching `kind-chaos-lab` context. They refuse a busy experiment lock and the same [conflicts as the CLI runner](docs/cli-run.md), including Jobs, autoscalers and network policies in `lab`. Resolve conflicts first. If the API is unreachable, use `make doctor` to diagnose it. There is no force option.
+
+Reset restores the base services. Reinstall optional components separately. If setup or deployment fails after deletion, inspect `kind get clusters` and `make doctor` before resuming with `make cluster-up` and `make deploy`. Run `make smoke` after rebuilding. Local results and the VM remain in place.
