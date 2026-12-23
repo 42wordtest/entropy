@@ -27,7 +27,7 @@ func readRecord(dir string) (record, error) {
 	if err = json.Unmarshal(data, &m); err != nil {
 		return record{}, err
 	}
-	if m.ID == "" || m.Started.IsZero() || m.Rate <= 0 || (m.Experiment != "baseline" && m.Experiment != "pod-kill") {
+	if m.ID == "" || m.Started.IsZero() || m.Rate <= 0 || (m.Experiment != "baseline" && m.Experiment != "pod-kill" && chaosResources[m.Experiment] == "") {
 		return record{}, fmt.Errorf("invalid run metadata in %s", dir)
 	}
 	return m, nil

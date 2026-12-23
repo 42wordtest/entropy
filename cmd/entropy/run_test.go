@@ -16,7 +16,7 @@ import (
 
 func TestPlansAndUsage(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
-	for _, args := range []string{"run pod-kill --dry-run", "run --dry-run pod-kill", "run", "run partition", "run pod-kill --force", "baseline extra", "doctor extra"} {
+	for _, args := range []string{"run network-delay --dry-run", "run --dry-run packet-loss", "run cpu-stress --dry-run", "run pod-kill --dry-run", "run --dry-run pod-kill", "run", "run partition", "run pod-kill --force", "baseline extra", "doctor extra"} {
 		var out, diag strings.Builder
 		code := run(t.Context(), strings.Fields(args), &out, &diag)
 		if strings.Contains(args, "--dry-run") {
@@ -38,6 +38,8 @@ func TestLifecycle(t *testing.T) {
 		{"lock lost", "INCONCLUSIVE", false}, {"unconfirmed", "INCONCLUSIVE", true},
 		{"traffic failed", "FAIL", true}, {"skips", "INCONCLUSIVE", true}, {"interrupt", "INCONCLUSIVE", true},
 		{"release failed", "INCONCLUSIVE", true},
+		{"chaos ok", "PASS", false}, {"chaos recovery failed", "FAIL", false},
+		{"chaos unverified", "INCONCLUSIVE", false}, {"chaos replaced", "INCONCLUSIVE", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
@@ -77,7 +79,7 @@ func TestLifecycle(t *testing.T) {
 					start()
 					n := seconds * 10
 					s := traffic.Summary{Seconds: seconds, Requests: n, Outcomes: map[string]int{"accepted": n}, ErrorPct: new(0.0), P95: new(2.0), Recovered: new(0.1)}
-					if phase == 1 && tc.name == "bad baseline" || phase == 2 && tc.name == "traffic failed" {
+					if phase == 1 && tc.name == "bad baseline" || phase == 2 && (tc.name == "traffic failed" || tc.name == "chaos ok") || phase == 3 && tc.name == "chaos recovery failed" {
 						s.Outcomes["accepted"]--
 						s.Outcomes["503"] = 1
 					}
@@ -95,9 +97,13 @@ func TestLifecycle(t *testing.T) {
 			if tc.name == "baseline" {
 				name = "baseline"
 			}
+			if scenario, ok := strings.CutPrefix(tc.name, "chaos "); ok {
+				name = "network-delay"
+				fakeChaos(t, name, scenario)
+			}
 			var out strings.Builder
 			err := r.execute(ctx, name, &out, io.Discard)
-			if (err == nil) != (tc.verdict == "PASS") || !released || !stopped || killed != tc.kill {
+			if (err == nil) != (tc.verdict == "PASS") || released != (tc.name != "chaos replaced") || !stopped || killed != tc.kill {
 				t.Fatalf("err=%v released=%v stopped=%v killed=%v", err, released, stopped, killed)
 			}
 			files, _ := filepath.Glob(filepath.Join(r.root, "*", "metadata.json"))
@@ -108,6 +114,11 @@ func TestLifecycle(t *testing.T) {
 			var m record
 			if err != nil || json.Unmarshal(data, &m) != nil || m.Verdict != tc.verdict || m.Finished.IsZero() {
 				t.Fatal(err, string(data))
+			}
+			if name == "network-delay" {
+				if _, err := readRecord(filepath.Dir(files[0])); err != nil || m.ChaosUID != "owned" {
+					t.Fatal(err, string(data))
+				}
 			}
 			if tc.name == "success" && (!strings.Contains(out.String(), "ACCEPTED/S") || m.Verified.IsZero()) {
 				t.Fatal(out.String())
