@@ -8,6 +8,8 @@ Use [entropy status](../../../../docs/cli-status.md) for a read-only snapshot of
 - For an empty Hubble page verify the cluster-side forward, workstation tunnel to a resolvable host, relay and UI. Select lab and generate traffic. The user restored access. The exact cause was unconfirmed.
 - Chaos controllers crashed with “too many open files” despite healthy daemons. Check host inotify usage and limits. On a disposable host raising max_user_instances from 128 to 512 temporarily resolved this. Host-wide changes require authorization and restoration of the recorded original value. See [monitoring](../../../../docs/monitoring.md).
 
+- On 2026-12-23 Chaos Mesh 2.8.10 left pod-owned PodNetworkChaos records after network fault removal in a disposable lab. The guard permits an empty spec only when the matching pod owner and observed generation are present. Investigate pending reconciliation or nonempty specs before another run.
+
 ## Remaining risks
 
 - The memory ledger loses replay history on restart. Recreate limits overlap during Deployment updates. It cannot fence a manually created second writer or recover lost keys. A lost response to an unkeyed write remains ambiguous.

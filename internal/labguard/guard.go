@@ -77,6 +77,12 @@ func conflicts(ctx context.Context) error {
 	}
 	types := []string{"networkpolicies.networking.k8s.io", "horizontalpodautoscalers.autoscaling", "jobs.batch"}
 	for name := range strings.FieldsSeq(resources) {
+		if name == "podnetworkchaos.chaos-mesh.org" {
+			if err := checkPodNetwork(ctx, name); err != nil {
+				return err
+			}
+			continue
+		}
 		if name == "ciliumnetworkpolicies.cilium.io" || strings.HasSuffix(name, "chaos.chaos-mesh.org") || name == "schedules.chaos-mesh.org" || name == "workflows.chaos-mesh.org" {
 			types = append(types, name)
 		}
@@ -87,6 +93,37 @@ func conflicts(ctx context.Context) error {
 	}
 	if found != "" {
 		return fmt.Errorf("conflicting resources in lab: %s", found)
+	}
+	return nil
+}
+
+func checkPodNetwork(ctx context.Context, resource string) error {
+	data, err := command(ctx, nil, "kubectl", "get", resource, "-o", "json")
+	if err != nil {
+		return err
+	}
+	var list struct {
+		Items []struct {
+			Metadata struct {
+				Name            string
+				Generation      int64
+				OwnerReferences []struct{ Kind, Name, UID string }
+			}
+			Spec   map[string]json.RawMessage
+			Status struct{ ObservedGeneration int64 }
+		}
+	}
+	if json.Unmarshal([]byte(data), &list) != nil || list.Items == nil {
+		return errors.New("cannot verify PodNetworkChaos state")
+	}
+	for _, item := range list.Items {
+		meta := item.Metadata
+		owners := meta.OwnerReferences
+		podOwned := len(owners) == 1 && owners[0].Kind == "Pod" && owners[0].Name == meta.Name && owners[0].UID != ""
+		reconciled := meta.Generation > 0 && item.Status.ObservedGeneration == meta.Generation
+		if !podOwned || !reconciled || item.Spec == nil || len(item.Spec) != 0 {
+			return fmt.Errorf("active or unverified %s/%s in lab", resource, meta.Name)
+		}
 	}
 	return nil
 }

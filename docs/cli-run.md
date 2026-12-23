@@ -9,7 +9,7 @@ Run `make cli` on the Docker host. Use the resulting `./bin/entropy` binary from
 ./bin/entropy doctor
 ```
 
-The offline plan does no I/O against Kubernetes. The read-only doctor compares the API server, CA and node names with local Kind, checks the deployments and verifies two ready account pods controlled by one ReplicaSet. It rejects a busy lock, Jobs, HPAs, standard network policies and discovered Cilium policies or Chaos Mesh faults, workflows and schedules in the lab namespace. Stop external load and verify that no other experiment is active. The guard cannot see every external traffic source or cluster-wide policy. Keep kubeconfig and the lab configuration unchanged throughout a run.
+The offline plan does no I/O against Kubernetes. The read-only doctor compares the API server, CA and node names with local Kind, checks the deployments and verifies two ready account pods controlled by one ReplicaSet. It rejects a busy lock, Jobs, HPAs, standard network policies and discovered Cilium policies or Chaos Mesh faults, workflows and schedules in the lab namespace. Chaos Mesh can leave PodNetworkChaos records after cleanup. The guard accepts only empty specs with matching pod ownership and observed generation. Stop external load and verify that no other experiment is active. The guard cannot see every external traffic source or cluster-wide policy. Keep kubeconfig and the lab configuration unchanged throughout a run.
 
 ## Pod replacement
 
@@ -17,7 +17,7 @@ The offline plan does no I/O against Kubernetes. The read-only doctor compares t
 ./bin/entropy run pod-kill
 ```
 
-This is a real one-shot Kubernetes pod deletion, scoped by name and UID. Kubernetes terminates the pod normally. The CLI does not create a Chaos Mesh object. The [manifest runner](experiments.md) uses PodChaos and has different timing. Keep those results separate.
+This is a real one-shot Kubernetes pod deletion, scoped by name and UID. Kubernetes terminates the pod normally. The pod-kill command does not create a Chaos Mesh object. The [manifest runner](experiments.md) uses PodChaos and has different timing. Keep those results separate.
 
 1. Acquire the `entropy-run` ConfigMap lock in `lab`. Open a loopback gateway forward on an ephemeral port. The workload reaches one gateway pod.
 2. Require 300 accepted requests over 30 seconds. A failed baseline stops injection. Use `./bin/entropy baseline` to run only this phase.
