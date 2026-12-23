@@ -95,3 +95,7 @@ k9s: cli
 
 k9s-readonly: cli
 	./bin/entropy tui --readonly
+
+.PHONY: cluster-status cluster-down cluster-reset
+cluster-status cluster-down cluster-reset: cli
+	./bin/entropy cluster $(patsubst cluster-%,%,$@)

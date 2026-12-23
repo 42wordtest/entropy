@@ -28,6 +28,7 @@ case ${1:-} in
   cli)
     make cli
     ./bin/entropy tui --help | grep -F -- "--readonly"
+    ./bin/entropy cluster --help | grep -F "up|status|down|reset"
     ./bin/entropy version | grep -F "$(git rev-parse HEAD)"
     ./bin/entropy experiments --json | jq -er '.[].name' | sort |
       diff -u <(find experiments -name '*.yaml' -printf '%f\n' | sed 's/\.yaml$//' | sort) -

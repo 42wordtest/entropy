@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 clusters=$(kind get clusters)
+if [[ ${1:-} == reset ]] && grep -Fxq chaos-lab <<<"$clusters"; then
+  echo "Unexpected chaos-lab during reset. Refusing to reuse it." >&2
+  exit 1
+fi
 if ! grep -Fxq chaos-lab <<<"$clusters"; then
   if [[ ${1:-} == cilium ]]; then
     echo "Missing chaos-lab. Run make cluster-up first." >&2
