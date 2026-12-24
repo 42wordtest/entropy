@@ -24,6 +24,7 @@ case "$*" in
  "config view --kubeconfig=/dev/stdin"*) test "$(cat)" = secret; echo "https://local CA" ;;
  "config view "*) echo "${API-https://local CA}" ;;
  "get nodes "*) echo "${NODES-w2 w3 w1 ctrl}" ;;
+ "get podnetworkchaos.chaos-mesh.org -o json") echo "$POD_NETWORK" ;;
  "api-resources "*) echo "${OPTIONAL-}" ;;
  "get networkpolicies.networking.k8s.io,"*) echo "${CONFLICT-}" ;;
  "get configmap entropy-run "*)
@@ -140,5 +141,33 @@ func TestCancellation(t *testing.T) {
 	cancel()
 	if err := Check(ctx); err != context.Canceled {
 		t.Fatal(err)
+	}
+}
+
+func TestPodNetworkReconciliation(t *testing.T) {
+	fakeLab(t)
+	t.Setenv("OPTIONAL", "podnetworkchaos.chaos-mesh.org\nnetworkchaos.chaos-mesh.org")
+	const clean = `{"items":[{"metadata":{"name":"account","generation":2,"ownerReferences":[{"kind":"Pod","name":"account","uid":"abc"}]},"spec":{},"status":{"observedGeneration":2}}]}`
+	for _, data := range []string{clean, `{"items":[]}`} {
+		t.Setenv("POD_NETWORK", data)
+		if err := Check(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, data := range []string{
+		`{}`, `bad`, strings.Replace(clean, `"spec":{}`, `"spec":{"tcs":[{}]}`, 1),
+		strings.Replace(clean, `"spec":{}`, `"spec":null`, 1),
+		strings.Replace(clean, `"observedGeneration":2`, `"observedGeneration":1`, 1),
+		strings.Replace(clean, `"kind":"Pod"`, `"kind":"Other"`, 1),
+	} {
+		t.Setenv("POD_NETWORK", data)
+		if err := Check(t.Context()); err == nil {
+			t.Fatal("accepted", data)
+		}
+	}
+	t.Setenv("POD_NETWORK", clean)
+	t.Setenv("CONFLICT", "networkchaos.chaos-mesh.org/active")
+	if err := Check(t.Context()); err == nil {
+		t.Fatal("active network chaos was ignored")
 	}
 }

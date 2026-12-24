@@ -33,6 +33,9 @@ case ${1:-} in
     ./bin/entropy experiments --json | jq -er '.[].name' | sort |
       diff -u <(find experiments -name '*.yaml' -printf '%f\n' | sed 's/\.yaml$//' | sort) -
     ./bin/entropy run pod-kill --dry-run | grep -F 'Plan only'
+    for fault in network-delay packet-loss cpu-stress; do
+      ./bin/entropy run "$fault" --dry-run | grep -F "Plan only"
+    done
     ;;
   account)
     run=$(python3 -B tests/experiments/local.py | tee /dev/stderr | sed -n '1p')

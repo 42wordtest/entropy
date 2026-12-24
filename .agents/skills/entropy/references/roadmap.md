@@ -2,7 +2,7 @@
 
 This is a planning backlog. Recheck main and open work before proposing a sprint. Prioritize repeatable fault injection, measured impact and recovery comparisons across revisions. Synthetic payments provide the workload.
 
-1. **Trustworthy experiments.** Extend the CLI beyond one-shot pod replacement. Add fault-specific verification and verdicts for the other seven faults, ownership-aware cleanup for persistent resources and continuous measurement through cleanup. Compare repeated runs with deployment digests and host capacity recorded.
+1. **Trustworthy experiments.** Extend the CLI to DNS, partition, memory pressure and account deny. Add independent checks of observed network and CPU effects, ownership-aware cleanup for persistent resources and continuous measurement through cleanup. Compare repeated runs with deployment digests and host capacity recorded.
 2. **Observability.** Instrument retries, breaker state, bulkhead rejection and time spent recovering. Separate 4xx and 5xx, define steady-state thresholds and test alerts with promtool. Run chart verification in CI and check provisioned panel data and desired replica counts.
 3. **Deployment consistency.** Review service accounts, disruption budgets and security contexts. Encode PostgreSQL and HPA profiles in Kustomize, align image tags and test reconciliation without losing configuration.
 

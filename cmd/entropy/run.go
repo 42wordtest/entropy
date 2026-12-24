@@ -19,25 +19,33 @@ import (
 )
 
 func init() {
-	register(command{"doctor", "Check the lab and potential conflicts before a pod-kill run", "doctor", doctor})
+	register(command{"doctor", "Check the lab and potential conflicts before an experiment", "doctor", doctor})
 	register(command{"baseline", "Measure 30 seconds of lab traffic without injecting a fault", "baseline", func(ctx context.Context, args []string, out, diag io.Writer) error {
 		if len(args) != 0 {
 			return usageErrorf("expected no arguments")
 		}
 		return liveRunner().execute(ctx, "baseline", out, diag)
 	}})
-	register(command{"run", "Measure traffic while replacing one account pod in kind-chaos-lab", "run pod-kill [--dry-run]", runFault})
+	register(command{"run", "Measure an account fault in kind-chaos-lab", "run pod-kill|network-delay|packet-loss|cpu-stress [--dry-run]", runFault})
 }
 
 func runFault(ctx context.Context, args []string, out, diag io.Writer) error {
-	if len(args) == 2 && ((args[0] == "--dry-run" && args[1] == "pod-kill") || (args[1] == "--dry-run" && args[0] == "pod-kill")) {
+	plan := len(args) == 2 && slices.Contains(args, "--dry-run")
+	if plan {
+		args = slices.DeleteFunc(args, func(arg string) bool { return arg == "--dry-run" })
+	}
+	if len(args) != 1 || args[0] != "pod-kill" && chaosResources[args[0]] == "" {
+		return usageErrorf("expected one supported fault")
+	}
+	if plan {
+		if args[0] != "pod-kill" {
+			fmt.Fprintln(out, "Plan only | kind-chaos-lab / lab | 10 requests/s via gateway\nCheck the lab and Chaos Mesh. Measure 30s baseline, 55s during the fault and 30s after removal.")
+			return runExperiments(ctx, args, out, diag)
+		}
 		fmt.Fprintln(out, "Plan only | kind-chaos-lab / lab | 10 requests/s via gateway\nCheck four nodes, deployments, two ready account pods and conflicts.\nAcquire lock and open loopback forward. Measure 30s baseline.\nDelete one account-service pod by UID during 55s of traffic. Verify replacement.\nMeasure 30s recovery, close forward and release lock. Save under results/.")
 		return nil
 	}
-	if len(args) != 1 || args[0] != "pod-kill" {
-		return usageErrorf("only pod-kill is supported")
-	}
-	return liveRunner().execute(ctx, "pod-kill", out, diag)
+	return liveRunner().execute(ctx, args[0], out, diag)
 }
 
 func doctor(ctx context.Context, args []string, out, diag io.Writer) error {
@@ -87,6 +95,7 @@ type record struct {
 	Lab         labStatus        `json:"lab"`
 	Original    podkill.Snapshot `json:"original"`
 	Injection   time.Time        `json:"delete_requested_utc,omitzero"`
+	ChaosUID    string           `json:"chaos_uid,omitempty"`
 	Victim      string           `json:"victim_uid,omitempty"`
 	Replacement podkill.Snapshot `json:"replacement,omitzero"`
 	Verified    time.Time        `json:"replacement_verified_utc,omitzero"`
@@ -112,6 +121,11 @@ func (r runner) execute(ctx context.Context, name string, out, diag io.Writer) (
 	fmt.Fprintln(diag, "Checking kind-chaos-lab / lab")
 	if err = r.check(ctx); err != nil {
 		return err
+	}
+	if chaosResources[name] != "" {
+		if err = chaosPreflight(ctx, name); err != nil {
+			return err
+		}
 	}
 	lab, err := r.status(ctx)
 	if err != nil {
@@ -166,7 +180,12 @@ func (r runner) execute(ctx context.Context, name string, out, diag io.Writer) (
 	if err != nil {
 		return err
 	}
+	safeToRelease := true
 	defer func() {
+		if !safeToRelease {
+			err = errors.Join(err, fmt.Errorf("entropy-run retained: verify %s removal and lock ownership before unlocking", name))
+			return
+		}
 		clean, stop := context.WithTimeout(context.Background(), 20*time.Second)
 		defer stop()
 		if e := release(clean); e != nil {
@@ -209,6 +228,64 @@ func (r runner) execute(ctx context.Context, name string, out, diag io.Writer) (
 		}
 		return nil
 	}
+	var during traffic.Summary
+	var faultErr error
+	if name == "pod-kill" {
+		during, faultErr = r.measureReplacement(ctx, dir, &m, measure, diag)
+	} else {
+		current, e := r.inspect(ctx)
+		if e != nil {
+			return e
+		}
+		if current != original {
+			return errors.New("account pods changed since baseline")
+		}
+		during, safeToRelease, faultErr = measureChaos(ctx, dir, &m, measure, diag)
+	}
+	if !safeToRelease || ctx.Err() != nil {
+		return errors.Join(faultErr, ctx.Err())
+	}
+	after, err := measure("after", 30, func() {})
+	if err != nil {
+		return errors.Join(err, faultErr)
+	}
+	if err = runReport(ctx, []string{dir}, out, diag); err != nil {
+		return err
+	}
+	if faultErr != nil {
+		return fmt.Errorf("fault verification failed: %w", faultErr)
+	}
+	if err = r.recheck(ctx, id); err != nil {
+		return err
+	}
+	if err = stable(); err != nil {
+		return err
+	}
+	final, err := r.inspect(ctx)
+	if err != nil {
+		return err
+	}
+	if name == "pod-kill" && final != m.Replacement {
+		return errors.New("account pods changed again after replacement")
+	}
+	if during.Skipped != 0 || after.Skipped != 0 {
+		return errors.New("skipped requests invalidate comparison")
+	}
+	if name != "pod-kill" {
+		if after.Outcomes["accepted"] != 300 || after.Recovered == nil {
+			m.Verdict = "FAIL"
+			return errors.New("expected 300 accepted recovery requests after fault removal")
+		}
+		return nil
+	}
+	if during.Outcomes["accepted"] != 550 || after.Outcomes["accepted"] != 300 || after.Recovered == nil {
+		m.Verdict = "FAIL"
+		return errors.New("expected uninterrupted successful traffic during and after replacement")
+	}
+	return nil
+}
+
+func (r runner) measureReplacement(ctx context.Context, dir string, m *record, measure windowMeasure, diag io.Writer) (traffic.Summary, error) {
 	injected := make(chan error, 1)
 	during, measureErr := measure("during", 55, func() {
 		go func() {
@@ -230,43 +307,13 @@ func (r runner) execute(ctx context.Context, name string, out, diag io.Writer) (
 		}()
 	})
 	faultErr := <-injected
-	if err = errors.Join(measureErr, save(dir, "metadata", m)); err != nil {
-		return errors.Join(err, faultErr)
+	if err := errors.Join(measureErr, save(dir, "metadata", m)); err != nil {
+		return during, errors.Join(err, faultErr)
 	}
 	if faultErr != nil {
 		fmt.Fprintln(diag, "Fault verification:", faultErr)
 	} else {
 		fmt.Fprintf(diag, "Verified replacement of %s after %.3f s\n", m.Original.Pods[0].Name, m.Verified.Sub(m.Injection).Seconds())
 	}
-	after, err := measure("after", 30, func() {})
-	if err != nil {
-		return errors.Join(err, faultErr)
-	}
-	if err = runReport(ctx, []string{dir}, out, diag); err != nil {
-		return err
-	}
-	if faultErr != nil {
-		return fmt.Errorf("replacement unconfirmed: %w", faultErr)
-	}
-	if err = r.recheck(ctx, id); err != nil {
-		return err
-	}
-	if err = stable(); err != nil {
-		return err
-	}
-	final, err := r.inspect(ctx)
-	if err != nil {
-		return err
-	}
-	if final != m.Replacement {
-		return errors.New("account pods changed again after replacement")
-	}
-	if during.Skipped != 0 || after.Skipped != 0 {
-		return errors.New("skipped requests invalidate comparison")
-	}
-	if during.Outcomes["accepted"] != 550 || after.Outcomes["accepted"] != 300 || after.Recovered == nil {
-		m.Verdict = "FAIL"
-		return errors.New("expected uninterrupted successful traffic during and after replacement")
-	}
-	return nil
+	return during, faultErr
 }

@@ -68,8 +68,13 @@ Highlight any `lab` row in the pods or deployments view. Press `?` for shortcuts
 | F4 | List local runs and verdicts | Yes |
 | F5 | Send 30 seconds of baseline traffic | No |
 | F6 | Measure traffic while replacing one account pod | No |
+| F7 | Delay outbound traffic from all account pods by 2 seconds | No |
+| F8 | Drop 20% of outbound packets from all account pods | No |
+| F9 | Stress one account pod with two CPU workers at 100% load | No |
 
-F5 and F6 require confirmation. **F6 deletes one account-service pod chosen by the runner.** The highlighted row only identifies the namespace. Stop other traffic and experiments first. The [CLI safeguards and verdicts](docs/cli-run.md) apply.
+F5–F9 require confirmation. **F6 deletes one account-service pod chosen by the runner.** The highlighted row only identifies the namespace. Stop other traffic and experiments first. The [CLI safeguards and verdicts](docs/cli-run.md) apply.
+
+F7–F9 require Chaos Mesh. Install it once with `make chaos` on the dedicated lab. The [measured Chaos Mesh runs](docs/cli-run.md#chaos-mesh-faults) use an automatic gateway forward and save controller evidence with the traffic report. Preview a fault offline with `./bin/entropy run network-delay --dry-run`.
 
 Watch progress and recovery in the terminal, then press Enter to return to K9s. To follow pods and logs during the run, open `make k9s-readonly` in another terminal. Results stay in `results/` under the directory you launched from.
 
@@ -113,7 +118,7 @@ Use the [monitoring guide](docs/monitoring.md) to open Hubble, Grafana and Prome
 
 ## 4. Explore other faults
 
-`./bin/entropy experiments` lists all eight faults. The CLI runs `pod-kill` directly. Use the existing manifest runner for Chaos Mesh or Cilium exercises. Both runners hold the same experiment lock through recovery. Stop external traffic and manual changes before starting either one.
+`./bin/entropy experiments` lists all eight faults. The CLI supports `pod-kill`, `network-delay`, `packet-loss` and `cpu-stress`. Use the manifest runner for the remaining faults. Both runners hold the same experiment lock through recovery. Stop external traffic and manual changes before starting either one.
 
 With monitoring verified, two account replicas ready and no competing policies, start `make gateway` in a separate terminal. In another terminal, choose one fault. This example partitions payment and account pods.
 

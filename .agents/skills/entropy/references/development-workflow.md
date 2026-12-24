@@ -10,7 +10,7 @@ Prefer concise progress updates and concrete commands with expected results when
 
 ## Entropy CLI
 
-Build with `make cli` to stamp the checkout revision. Keep lab identity checks, UID preconditions and the existing window JSON format when extending the runner. Run `./bin/entropy --help` to discover commands in this revision. Each subcommand registers in its own Go file under [cmd/entropy](../../../../cmd/entropy). Keep stdout suitable for pipelines, send diagnostics to stderr and test usage errors separately from operational failures.
+Build with `make cli` to stamp the checkout revision. Keep lab identity checks, UID preconditions and the existing window JSON format when extending the runner. For [Chaos Mesh actions](../../../../cmd/entropy/chaos.go) test admission, injection status, interruption and lock retention on uncertain removal. Rebuild the CLI after editing embedded manifests. Run `./bin/entropy --help` to discover commands in this revision. Each subcommand registers in its own Go file under [cmd/entropy](../../../../cmd/entropy). Keep stdout suitable for pipelines, send diagnostics to stderr and test usage errors separately from operational failures.
 
 ## CI and release
 
