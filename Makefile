@@ -4,6 +4,11 @@ KUBECTL := kubectl --context kind-$(CLUSTER) --namespace lab
 
 .PHONY: deploy
 deploy:
+ifeq ($(CLUSTER),chaos-lab)
+	kubectl --context kind-chaos-lab -n kube-system rollout status ds/cilium --timeout=90s || \
+		{ echo "Run make doctor to inspect the lab and make cilium to set up networking." >&2; exit 1; }
+endif
+	kubectl --context kind-$(CLUSTER) wait nodes --all --for=condition=Ready --timeout=90s
 	$(KUBECTL) apply -f k8s/namespace.yaml
 	@set -eu; \
 	for svc in $(SERVICES); do \

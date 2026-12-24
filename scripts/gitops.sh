@@ -7,7 +7,7 @@ k=(kubectl --context kind-chaos-lab)
 "${k[@]}" wait nodes --all --for=condition=Ready --timeout=90s
 "${k[@]}" apply -f k8s/namespace.yaml
 "${k[@]}" apply --dry-run=server -k gitops/lab
-helm --kube-context kind-chaos-lab upgrade --install argocd argo-cd \
+bash scripts/helm.sh --kube-context kind-chaos-lab upgrade --install argocd argo-cd \
   --repo https://argoproj.github.io/argo-helm --version 10.20.12 \
   -n argocd --create-namespace -f gitops/values.yaml --wait --timeout 10m
 "${k[@]}" apply -f gitops/project.yaml
