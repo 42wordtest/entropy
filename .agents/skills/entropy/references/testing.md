@@ -37,3 +37,9 @@ Adding the decoder boundary test at 4651c7a brought the combined verification th
 ## CLI experiment verification on 2026-12-18
 
 A disposable four-node Kind 0.33 lab with Kubernetes 1.36.4 and default Kind networking ran the services from 50c800f with the CLI from 709b731. A concurrent baseline was rejected and SIGTERM during the first baseline released the lock. A subsequent one-shot pod deletion accepted 300/300, 550/550 and 300/300 at 10/s through one gateway forward with zero skips. Respective p95 values were 53.292, 37.838 and 30.582 ms. The CLI observed a replacement with the same surviving peer after 1.590 s including API and polling time. No outage was observed. This exercise used neither Cilium nor Chaos Mesh.
+
+## Helm bootstrap verification on 2026-12-25 UTC
+
+Local revision `81ebd5f` passed Helm 4.3.3 client dry runs with fresh settings, a missing or stale Cilium index and a conflicting alias. The unwrapped command reproduced the missing-index failure. The chart CI check exercises this condition with a registered repository and no index.
+
+On a disposable four-node Kind cluster with clean Helm settings, `make cluster-up` installed Cilium 1.20.5 and all four agents became ready. Rerunning `make cilium` kept release revision 1. Doctor, deployment with temporary service image tags, smoke and cluster status passed with four Ready nodes and seven ready application replicas. The Metrics API was unavailable. The test cluster and temporary tags were removed. This run did not exercise Chaos Mesh or the original affected VM.
