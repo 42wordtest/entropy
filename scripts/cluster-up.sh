@@ -25,7 +25,7 @@ if [[ -n $kindnet ]]; then
 fi
 cilium=$("${k[@]}" -n kube-system get ds cilium --ignore-not-found -o name)
 if [[ -z $cilium ]]; then
-  helm --kube-context kind-chaos-lab install cilium cilium --repo https://helm.cilium.io/ \
+  bash scripts/helm.sh --kube-context kind-chaos-lab install cilium cilium --repo https://helm.cilium.io/ \
     --version 1.20.5 -n kube-system -f infrastructure/cilium/values.yaml
 fi
 "${k[@]}" -n kube-system rollout status ds/cilium --timeout=300s

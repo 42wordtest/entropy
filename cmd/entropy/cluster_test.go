@@ -18,7 +18,7 @@ func lifecycleLab(t *testing.T) string {
 	t.Setenv("DOCKER_CONTEXT", "")
 	t.Setenv("KIND_EXPERIMENTAL_PROVIDER", "docker")
 	t.Setenv("SCENARIO", "")
-	files := []string{"Makefile", "kind.yaml", "scripts/cluster-up.sh", "infrastructure/cilium/values.yaml", "k8s/namespace.yaml"}
+	files := []string{"Makefile", "kind.yaml", "scripts/cluster-up.sh", "scripts/helm.sh", "infrastructure/cilium/values.yaml", "k8s/namespace.yaml"}
 	for _, service := range []string{"account-service", "payment-service", "ledger-service", "gateway"} {
 		files = append(files, "services/"+service+"/Dockerfile", "k8s/"+service+".yaml")
 	}
@@ -137,11 +137,16 @@ func TestClusterRefusals(t *testing.T) {
 	if err := invoke("down"); err == nil || !strings.Contains(err.Error(), "non-local") {
 		t.Fatal(err)
 	}
-	if err := os.Remove("kind.yaml"); err != nil {
-		t.Fatal(err)
-	}
-	if err := invoke("reset"); err == nil || !strings.Contains(err.Error(), "kind.yaml") {
-		t.Fatal(err)
+	for _, path := range []string{"kind.yaml", "scripts/helm.sh"} {
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+		if err := invoke("reset"); err == nil || !strings.Contains(err.Error(), path) {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if _, err := os.Stat("calls"); !os.IsNotExist(err) {
 		t.Fatal("unexpected external command")

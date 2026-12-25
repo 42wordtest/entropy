@@ -16,7 +16,7 @@ render() {
       exit 1
     }
   fi
-  helm template "$release" "${source[@]}" --namespace "$namespace" \
+  bash scripts/helm.sh template "$release" "${source[@]}" --namespace "$namespace" \
     --kube-version 1.36.4 "$@" >"$tmp/$chart.yaml"
 }
 

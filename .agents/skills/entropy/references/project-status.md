@@ -1,6 +1,6 @@
-# Evidence through 2026-12-23 UTC
+# Evidence through 2026-12-24 UTC
 
-[Entropy](https://github.com/42wordtest/entropy) main at `0d9f8e0` passed [CI](https://github.com/42wordtest/entropy/actions/runs/51449759476) and [Nova](https://github.com/42wordtest/entropy/actions/runs/51449759413). Dependabot updates #21–23 merged. GitHub showed no open issues. Refresh before planning.
+[Entropy](https://github.com/42wordtest/entropy) main at `8302179` passed [CI](https://github.com/42wordtest/entropy/actions/runs/51686689446) and [Nova](https://github.com/42wordtest/entropy/actions/runs/51686689118). Dependabot updates #21–23 merged. GitHub showed no open issues. Refresh before planning.
 
 ## Implemented on main
 
@@ -17,6 +17,7 @@
 - [#43](https://github.com/42wordtest/entropy/pull/43) added the optional K9s installer, isolated CLI sessions and lab views.
 - [#44](https://github.com/42wordtest/entropy/pull/44) added K9s experiment shortcuts. A disposable four-node Kindnet run with cached service images accepted 1,150/1,150 requests and verified replacement after 8.992 seconds. A separate interrupted baseline released its lock.
 - [#45](https://github.com/42wordtest/entropy/pull/45) added cluster status, guarded teardown and reset, and a shared lock for manifest experiments and the CLI.
+- [#46](https://github.com/42wordtest/entropy/pull/46) added confirmed K9s shortcuts for account delay, packet loss and CPU stress. On disposable Kindnet, delay produced 544 HTTP 503s during the fault. All three runs accepted 300/300 recovery requests. Combined Cilium verification remains open.
 
 ## Merged lab changes
 

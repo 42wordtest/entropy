@@ -11,7 +11,14 @@ case ${1:-} in
       --include dangling-service,duplicate-env-var,latest-tag,privileged-container,no-readiness-probe,no-liveness-probe
     ;;
   gitops) bash tests/gitops.sh ;;
-  charts) make verify-charts ;;
+  charts)
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    export HELM_REPOSITORY_CONFIG="$tmp/repositories.yaml"
+    export HELM_REPOSITORY_CACHE="$tmp/missing"
+    printf 'repositories: [{name: cilium, url: https://helm.cilium.io/}]\n' > "$HELM_REPOSITORY_CONFIG"
+    make verify-charts
+    ;;
   experiments) python3 -B -m unittest discover -s tests/experiments ;;
   static) golangci-lint run --enable-only staticcheck,ineffassign,unused ./... ;;
   stable)

@@ -13,11 +13,12 @@ make cluster-up
 make doctor
 make deploy
 make smoke
+make cluster-status
 ```
 
 `make cluster-up` creates one control plane and three workers if the cluster is absent. It installs Cilium with Hubble relay and UI, then waits for the Cilium agents and nodes. The tested versions are Kind 0.33, Kubernetes 1.36.4 and Cilium 1.20.5.
 
-`make doctor` checks the Docker containers and Kubernetes API. `make deploy` builds the four images, loads them into Kind and waits for seven replicas in the `lab` namespace. `make smoke` sends synthetic requests and checks responses, logs and metrics using local ports 18081 and 18082.
+`make doctor` checks the Docker containers and Kubernetes API. `make deploy` waits up to 90 seconds each for the lab Cilium rollout and node readiness before creating the namespace. It then builds the four images, loads them into Kind and waits for seven replicas in the `lab` namespace. `make smoke` sends synthetic requests and checks responses, logs and metrics using local ports 18081 and 18082.
 
 ### Manage the lab
 
@@ -39,6 +40,8 @@ make cilium
 ```
 
 This installs Cilium when absent using the [lab values](infrastructure/cilium/values.yaml). If the Cilium DaemonSet exists, the command waits for readiness without upgrading it. It refuses a missing cluster or detected Kindnet. Skip this step after a successful `make cluster-up`.
+
+Both setup commands fetch the pinned chart with temporary Helm repository settings. No manual `helm repo add` or `helm repo update` is needed. If a previous attempt failed with a missing `cilium-index.yaml`, check `helm --kube-context kind-chaos-lab list -n kube-system --all` for a partial release. If Cilium is absent, run `make cilium && make doctor && make deploy && make smoke && make cluster-status`. Inspect any failed release before retrying. Keep the existing cluster.
 
 ### Watch pods and logs with K9s
 

@@ -88,7 +88,7 @@ func resetPrerequisites() error {
 			return err
 		}
 	}
-	paths := []string{"Makefile", "scripts/cluster-up.sh", "kind.yaml", "infrastructure/cilium/values.yaml", "k8s/namespace.yaml"}
+	paths := []string{"Makefile", "scripts/cluster-up.sh", "scripts/helm.sh", "kind.yaml", "infrastructure/cilium/values.yaml", "k8s/namespace.yaml"}
 	for _, service := range []string{"account-service", "payment-service", "ledger-service", "gateway"} {
 		paths = append(paths, "services/"+service+"/Dockerfile", "k8s/"+service+".yaml")
 	}
