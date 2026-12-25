@@ -36,7 +36,7 @@ Exit codes are 0 for a passing run, 1 for a failure or inconclusive result and 2
 
 ## Chaos Mesh faults
 
-Install Chaos Mesh with `make chaos` on the dedicated lab. In K9s, F7 adds 2 seconds of outbound delay on all account pods, F8 drops 20% of their outbound packets and F9 applies two 100% CPU workers to one account pod. The highlighted row only selects the lab namespace. Network faults can also affect probe responses.
+Install Chaos Mesh with `make chaos` on the dedicated lab. In K9s, `Shift+W` adds 2 seconds of outbound delay on all account pods, `Shift+L` drops 20% of their outbound packets and `Shift+C` applies two 100% CPU workers to one account pod. The highlighted row only selects the lab namespace. Network faults can also affect probe responses.
 
 Use the same commands directly with `network-delay`, `packet-loss` or `cpu-stress`. Only the first command below is offline. The second starts a real fault without an additional confirmation.
 

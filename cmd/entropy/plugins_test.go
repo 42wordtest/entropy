@@ -28,13 +28,13 @@ func TestPlugins(t *testing.T) {
 		if err := json.Unmarshal(data, &config); err != nil {
 			t.Fatal(err)
 		}
-		want := map[string]string{"F2": "doctor", "F3": "run pod-kill --dry-run", "F4": "history"}
+		want := map[string]string{"Shift-D": "doctor", "Shift-T": "run pod-kill --dry-run", "Shift-H": "history"}
 		if !readonly {
-			want["F5"] = "baseline"
-			want["F6"] = "run pod-kill"
-			want["F7"] = "run network-delay"
-			want["F8"] = "run packet-loss"
-			want["F9"] = "run cpu-stress"
+			want["Shift-B"] = "baseline"
+			want["Shift-X"] = "run pod-kill"
+			want["Shift-W"] = "run network-delay"
+			want["Shift-L"] = "run packet-loss"
+			want["Shift-C"] = "run cpu-stress"
 		}
 		if len(config.Plugins) != len(want) {
 			t.Fatalf("readonly=%v: %s", readonly, data)
@@ -43,7 +43,7 @@ func TestPlugins(t *testing.T) {
 		t.Setenv("ENTROPY_CLI", filepath.Join(dir, "entropy"))
 		for key, action := range want {
 			p := config.Plugins["entropy-"+key]
-			live := !slices.Contains([]string{"F2", "F3", "F4"}, key)
+			live := !slices.Contains([]string{"Shift-D", "Shift-T", "Shift-H"}, key)
 			if p.Shortcut != key || p.Description == "" || p.Dangerous != live || p.Confirm != live {
 				t.Fatalf("invalid plugin %+v", p)
 			}
