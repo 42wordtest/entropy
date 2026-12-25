@@ -59,22 +59,22 @@ Both targets build the CLI and run `./bin/entropy tui` with or without `--readon
 
 ### Run experiments from K9s
 
-Highlight any `lab` row in the pods or deployments view. Press `?` for shortcuts. On a Mac you may need to hold Fn.
+Highlight any `lab` row in the pods or deployments view. Press `?` for shortcuts. Hold Shift and press the letter shown below. These shortcuts work without function keys, including over SSH.
 
 | Key | Action | Available in read-only mode |
 |---|---|---|
-| F2 | Check lab readiness and conflicts | Yes |
-| F3 | Preview the pod replacement plan | Yes |
-| F4 | List local runs and verdicts | Yes |
-| F5 | Send 30 seconds of baseline traffic | No |
-| F6 | Measure traffic while replacing one account pod | No |
-| F7 | Delay outbound traffic from all account pods by 2 seconds | No |
-| F8 | Drop 20% of outbound packets from all account pods | No |
-| F9 | Stress one account pod with two CPU workers at 100% load | No |
+| `Shift+D` | Check lab readiness and conflicts | Yes |
+| `Shift+T` | Preview the pod replacement plan | Yes |
+| `Shift+H` | List local runs and verdicts | Yes |
+| `Shift+B` | Send 30 seconds of baseline traffic | No |
+| `Shift+X` | Measure traffic while replacing one account pod | No |
+| `Shift+W` | Delay outbound traffic from all account pods by 2 seconds | No |
+| `Shift+L` | Drop 20% of outbound packets from all account pods | No |
+| `Shift+C` | Stress one account pod with two CPU workers at 100% load | No |
 
-F5–F9 require confirmation. **F6 deletes one account-service pod chosen by the runner.** The highlighted row only identifies the namespace. Stop other traffic and experiments first. The [CLI safeguards and verdicts](docs/cli-run.md) apply.
+All five live actions require confirmation. **`Shift+X` deletes one account-service pod chosen by the runner.** The highlighted row only identifies the namespace. Stop other traffic and experiments first. The [CLI safeguards and verdicts](docs/cli-run.md) apply.
 
-F7–F9 require Chaos Mesh. Install it once with `make chaos` on the dedicated lab. The [measured Chaos Mesh runs](docs/cli-run.md#chaos-mesh-faults) use an automatic gateway forward and save controller evidence with the traffic report. Preview a fault offline with `./bin/entropy run network-delay --dry-run`.
+Delay, packet loss and CPU stress require Chaos Mesh. Install it once with `make chaos` on the dedicated lab. The [measured Chaos Mesh runs](docs/cli-run.md#chaos-mesh-faults) use an automatic gateway forward and save controller evidence with the traffic report. Preview a fault offline with `./bin/entropy run network-delay --dry-run`.
 
 Watch progress and recovery in the terminal, then press Enter to return to K9s. To follow pods and logs during the run, open `make k9s-readonly` in another terminal. Results stay in `results/` under the directory you launched from.
 

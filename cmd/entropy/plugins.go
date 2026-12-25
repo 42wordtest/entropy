@@ -28,14 +28,14 @@ func writePlugins(dir string, readonly bool) error {
 			Confirm: live, Dangerous: live,
 		}
 	}
-	add("F2", "Lab doctor", false, "doctor")
-	add("F3", "Plan account pod replacement", false, "run", "pod-kill", "--dry-run")
-	add("F4", "Run history", false, "history")
-	add("F5", "Send lab traffic for 30s", true, "baseline")
-	add("F6", "Delete one runner-selected lab account pod", true, "run", "pod-kill")
-	add("F7", "Delay all account pods' outbound traffic by 2s", true, "run", "network-delay")
-	add("F8", "Drop 20% of outbound packets on all account pods", true, "run", "packet-loss")
-	add("F9", "Stress one account pod with 2 CPU workers at 100%", true, "run", "cpu-stress")
+	add("Shift-D", "Lab doctor", false, "doctor")
+	add("Shift-T", "Plan account pod replacement", false, "run", "pod-kill", "--dry-run")
+	add("Shift-H", "Run history", false, "history")
+	add("Shift-B", "Send lab traffic for 30s", true, "baseline")
+	add("Shift-X", "Delete one runner-selected lab account pod", true, "run", "pod-kill")
+	add("Shift-W", "Delay all account pods' outbound traffic by 2s", true, "run", "network-delay")
+	add("Shift-L", "Drop 20% of outbound packets on all account pods", true, "run", "packet-loss")
+	add("Shift-C", "Stress one account pod with 2 CPU workers at 100%", true, "run", "cpu-stress")
 	data, err := json.Marshal(map[string]any{"plugins": plugins})
 	if err != nil {
 		return err
