@@ -14,6 +14,14 @@ bash scripts/ci/bootstrap.sh check
 
 Installation uses sudo for missing apt packages and verifies downloaded tool archives against [SHA-256 pins](../scripts/ci/tools.lock). It keeps the tools under the current user's home directory. Check mode reports versions and checks Docker connectivity without installing packages. Neither mode creates a cluster. Use only a trusted checkout for setup.
 
+## Nova builder startup
+
+The [Nova workflow](../.github/workflows/nova.yml) tests the coordinator on pull requests. Its protected main job requests two temporary Boat builders. Each `boat fork --wait` has up to 10 minutes to return a ready builder. Other Boat commands have 3 minutes each. The scheduler gets up to 45 minutes, reduced if startup takes more than 5 minutes so cleanup has time within the 55-minute job.
+
+If startup times out, look for the last builder name and the temporary pool label in the job log. The coordinator requests deletion by that label even if the CLI never returned a builder ID. Check for surviving builders with that label before a paid rerun. The coordinator never retries a timed-out fork because the provider may already have created it.
+
+Run `python3 -B -m unittest discover -s tests/ci` to test slow startup and timeout cleanup offline.
+
 ## Reproduce a matrix entry
 
 Run `bash scripts/ci/quality.sh NAME` with a value from the first column. Use a clean checkout. Some checks require network access to download Go modules, charts or container images.
