@@ -9,8 +9,15 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 from schedule import TASKS
+
+
+COMMAND_TIMEOUT = 180
+FORK_TIMEOUT = 600
+# Leave five minutes of the 55-minute job for coordinator setup and pool cleanup.
+WORK_BUDGET = 50 * 60
 
 
 def failure_detail(result):
@@ -34,10 +41,13 @@ def failure_detail(result):
     return "no structured error code"
 
 
-def boat(*args):
-    result = subprocess.run(
-        ["boat", "--no-update", "--json", *args],
-        capture_output=True, text=True, timeout=180)
+def boat(*args, timeout=COMMAND_TIMEOUT):
+    try:
+        result = subprocess.run(
+            ["boat", "--no-update", "--json", *args],
+            capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"boat {args[0]} timed out after {timeout}s") from None
     if result.returncode:
         raise RuntimeError(f"boat {args[0]} failed (exit {result.returncode}, {failure_detail(result)})")
     lines = result.stdout.strip().splitlines()
@@ -48,7 +58,7 @@ def boat(*args):
 
 def fork(template, label):
     event = boat("fork", template, "--no-env", "--no-snapshots", "--wait",
-                 "--ttl", "3600", "--label", label)
+                 "--ttl", "3600", "--label", label, timeout=FORK_TIMEOUT)
     sandbox = event.get("id", "")
     if event.get("event") != "ready" or sandbox == template or not re.fullmatch("bx_[a-z0-9]+", sandbox):
         raise RuntimeError("unexpected Boat fork response")
@@ -102,18 +112,22 @@ def environment(root):
                 XDG_CONFIG_HOME=str(root / ".config"), GIT_TERMINAL_PROMPT="0")
 
 
-def dispatch(root, aliases, tasks):
+def dispatch(root, aliases, tasks, *, deadline):
     env = environment(root)
     for alias in aliases:
         subprocess.run(["nova", "builders", "add", alias, "--max-jobs", "1"],
                        env=env, check=True, timeout=30)
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise RuntimeError("builder setup exhausted the batch time budget")
     script = Path(__file__).with_name("schedule.py")
     subprocess.run([sys.executable, "-B", script, "--builders", ",".join(aliases),
                     "--state", root / "state", "--", *tasks], env=env,
-                   check=True, timeout=2700)
+                   check=True, timeout=min(2700, remaining))
 
 
 def batch(template, count, tasks):
+    deadline = time.monotonic() + WORK_BUDGET
     if not re.fullmatch("bx_[a-z0-9]+", template):
         raise ValueError("provide a Boat template ID")
     if "resilience" in tasks and not Path("scripts/ci/resilience.sh").is_file():
@@ -130,11 +144,13 @@ def batch(template, count, tasks):
         completed = False
         try:
             for i in range(min(count, len(tasks))):
-                sandbox = fork(template, label)
                 alias = f"entropy-{i+1}"
+                print(f"Waiting up to {FORK_TIMEOUT}s for {alias} to start", flush=True)
+                sandbox = fork(template, label)
                 configure_host(Path(tmp), alias, sandbox)
                 aliases.append(alias)
-            dispatch(Path(tmp), aliases, tasks)
+                print(f"{alias} configured", flush=True)
+            dispatch(Path(tmp), aliases, tasks, deadline=deadline)
             completed = True
         finally:
             try:

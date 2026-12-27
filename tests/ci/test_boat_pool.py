@@ -82,6 +82,55 @@ class BoatTests(unittest.TestCase):
             self.assertTrue(os.access(Path(tmp) / "ssh", os.X_OK))
 
 
+class StartupTests(unittest.TestCase):
+    @patch("boat_pool.subprocess.check_output", return_value=b"")
+    @patch("boat_pool.configure_host")
+    @patch("boat_pool.dispatch")
+    @patch("boat_pool.subprocess.run")
+    def test_slow_start_and_timeout_cleanup(self, run, dispatch, configure, checkout):
+        def simulate(cmd, *, timeout, **kwargs):
+            operation = cmd[3]
+            if operation == "fork":
+                if delay > timeout:
+                    raise subprocess.TimeoutExpired(cmd, timeout, output=b"private")
+                output = '{"event":"created"}\n{"event":"ready","id":"bx_1"}'
+            else:
+                self.assertEqual(timeout, 180)
+                output = '{"sandbox":{"id":"bx_base"}}' if operation == "info" else '{}'
+            return subprocess.CompletedProcess(cmd, 0, output, "")
+
+        run.side_effect = simulate
+        for delay in (240, 601):
+            with self.subTest(delay=delay):
+                run.reset_mock()
+                dispatch.reset_mock()
+                configure.reset_mock()
+                if delay == 240:
+                    pool.batch("bx_base", 1, ["check"])
+                    configure.assert_called_once()
+                    dispatch.assert_called_once()
+                else:
+                    with self.assertRaisesRegex(RuntimeError, "^boat fork timed out after 600s$"):
+                        pool.batch("bx_base", 1, ["check"])
+                    configure.assert_not_called()
+                    dispatch.assert_not_called()
+                commands = [call.args[0][3:] for call in run.call_args_list]
+                self.assertEqual([cmd[0] for cmd in commands], ["info", "fork", "delete"])
+                self.assertEqual(commands[-1], ["delete", "--yes", "--label", commands[1][-1]])
+
+    @patch("boat_pool.subprocess.run")
+    @patch("boat_pool.time.monotonic", return_value=1000)
+    def test_dispatch_reserves_cleanup_time(self, clock, run):
+        with tempfile.TemporaryDirectory() as tmp:
+            args = Path(tmp), ["entropy-1"], ["check"]
+            pool.dispatch(*args, deadline=1000 + pool.WORK_BUDGET)
+            self.assertEqual(run.call_args.kwargs["timeout"], 2700)
+            pool.dispatch(*args, deadline=pool.WORK_BUDGET)
+            self.assertEqual(run.call_args.kwargs["timeout"], 2000)
+            with self.assertRaisesRegex(RuntimeError, "exhausted"):
+                pool.dispatch(*args, deadline=1000)
+
+
 class ErrorTests(unittest.TestCase):
     @patch("boat_pool.subprocess.run")
     def test_only_structured_error_fields_are_logged(self, run):

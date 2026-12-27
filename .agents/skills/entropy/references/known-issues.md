@@ -4,6 +4,8 @@ Use [entropy status](../../../../docs/cli-status.md) for a read-only snapshot of
 
 ## Past incidents
 
+- On 2026-12-25 the [Nova job on 6d23bb5](https://github.com/42wordtest/entropy/actions/runs/51699696402/job/159817928663) reached the template but hit the coordinator's 180-second timeout on a Boat fork before dispatch. The provider-side cause remains unknown. See [builder startup and cleanup](../../../../docs/ci.md#nova-builder-startup). Offline tests cover the longer wait and cleanup. A live run with the change remains unverified.
+
 - Helm 4.3.3 reproduced a missing `cilium-index.yaml` on a client dry run when the repository was registered without its cached index, even with explicit `--repo`. The affected VM's version remains unknown. Check for partial releases before retrying `make cilium`. A missing index alone does not require resetting the lab.
 
 - A restored host showed running Kind containers and matching kubeconfig and Docker ports, yet API requests reset. Kubelets looped with missing bootstrap configuration. Control-plane manifests, PKI and kubeconfigs were absent under /etc/kubernetes while /var retained old etcd state. The underlying cause was never proven. Run `make doctor`, inspect kubelet journals and static manifests before attempting repair. The user chose a fresh rebuild and verified a payment. Never infer permission to rebuild from that decision.
